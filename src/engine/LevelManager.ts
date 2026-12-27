@@ -72,7 +72,7 @@ export class LevelManager {
       case 'daily':
         return '坚持 ' + Math.max(0, 180 - Math.floor(g.time)) + ' 秒'
       case 'arena':
-        return '争夺最长蛇 · ' + Math.ceil(180 - g.time) + ' 秒'
+        return '争夺最长蛇 · ' + Math.max(0, Math.ceil(180 - g.time)) + ' 秒'
     }
     if (this.data.goal === 'boss' && !this.bossSeen)
       return '首领登场倒计时 ' + Math.ceil(110 - g.time) + ' 秒'
@@ -89,7 +89,7 @@ export class LevelManager {
         boss: this.current.description,
       }[this.current.goal] +
       '  ' +
-      Math.min(this.progress(g), this.current.target) +
+      Math.min(this.current.goal === 'combo' ? g.currentCombo : this.progress(g), this.current.target) +
       '/' +
       this.current.target
     )
@@ -126,7 +126,11 @@ export class LevelManager {
     }
   }
   check(g: GameEngine) {
-    if (this.adventure && this.progress(g) >= this.current.target) {
+    // Food is collected after rivals move. Compare final lengths only now.
+    if (g.arena && g.time >= 180) {
+      const rank = g.arena.rank
+      g.finish(rank === 1, '长度第 ' + rank + ' 名')
+    } else if (this.adventure && this.progress(g) >= this.current.target) {
       if (this.phase + 1 === this.data.objectives.length) g.finish(true, '目标达成')
       else {
         this.phase++

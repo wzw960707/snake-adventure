@@ -37,6 +37,7 @@ export class GameEngine {
   count = 0
   eaten = Array<number>(9).fill(0)
   kills = 0
+  picks = 0
   coins = 0
   combo = 0
   bestCombo = 0
@@ -116,12 +117,14 @@ export class GameEngine {
     const skill = this.skills.offers[i]
     if (this.status !== 'choosing' || !skill) return
     this.grant(skill[0])
+    this.picks++
     this.skills.offers = []
     this.status = 'playing'
   }
   grant(k: Key) {
     const m = this.skills,
       prev = m.combos.length
+    if (m.rank(k) >= 3) return
     m.gain(k)
     const hook = abilityHooks[k]?.tick
     if (hook && m.rank(k) === 1) this.timed.push(hook)
@@ -186,16 +189,18 @@ export class GameEngine {
       } else this.finish(false, reason)
     }
   }
+  get currentCombo() {
+    const window =
+      3.5 + this.skills.rank('combo') * 0.5 + this.pet.talent(24) * 0.2 + this.pet.bonus(9) * 0.3
+    return this.sinceFood < window ? this.combo : 0
+  }
   eat = (f: Food) => {
     const t = f.type,
       info = foods[t],
       l = this.skills.rank,
       s = this.snake
     const byTwin = this.twin > 0 && sq(f, this.clone) < 26 ** 2
-    this.combo =
-      this.sinceFood < 3.5 + l('combo') * 0.5 + this.pet.talent(24) * 0.2 + this.pet.bonus(9) * 0.3
-        ? this.combo + 1
-        : 1
+    this.combo = this.currentCombo + 1
     this.sinceFood = 0
     this.bestCombo = Math.max(this.bestCombo, this.combo)
     this.count++
@@ -384,7 +389,8 @@ export class GameEngine {
     const dt = STEP,
       s = this.snake,
       l = this.skills.rank
-    this.time += dt
+    // Snap to a whole simulation frame at exact second boundaries.
+    this.time = (Math.round(this.time / STEP) + 1) * STEP
     this.sinceFood += dt
     this.noticeTime -= dt
     this.fx.tick(dt)
@@ -459,7 +465,7 @@ export class GameEngine {
     )
     if (this.status !== 'playing') return
     this.levels.check(this)
-    if (this.status === 'playing' && this.skills.draft()) {
+    if (this.status === 'playing' && this.skills.draft(this.revived)) {
       this.fx.cue('level')
       this.status = 'choosing'
       s.sprint = false

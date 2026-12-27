@@ -1,4 +1,4 @@
-import { utcDay } from '../data/worlds'
+import { utcDay, utcWeek, utcMonth } from '../data/worlds'
 import { events, free, premium, type Reward } from '../data/events'
 import type { Profile } from './SaveManager'
 import { spend } from './EconomyManager'
@@ -6,15 +6,14 @@ export const seasonId = (day: number) => Math.floor((day - 20000) / 30) + 1
 export const nextSeason = (day: number) => 20000 + seasonId(day) * 30 - day
 export const eventFor = (day: number) =>
   events.find((e) => e.months.includes(new Date(day * 86400000).getUTCMonth() + 1))
-const month = (day: number) => new Date(day * 86400000).toISOString().slice(0, 7)
 export function rollover(p: Profile, day = utcDay()) {
   if (p.day >= day) return false
-  const week = Math.floor((day + 3) / 7),
+  const week = utcWeek(day),
     season = seasonId(day)
   const expire = (prefix: string) => {
     p.claimed = p.claimed.filter((s) => !s.startsWith(prefix))
   }
-  if (month(day) !== month(p.day)) {
+  if (utcMonth(day) !== utcMonth(p.day)) {
     p.activity = {}
     expire('event')
   }
@@ -93,6 +92,13 @@ export function claimEvent(p: Profile, i: number) {
   p.claimed.push(e.key)
   grant(p, e.reward)
   return true
+}
+export function hasPassReward(p: Profile) {
+  return free.some(
+    (_, row) =>
+      p.seasonXp >= (row + 1) * 100 &&
+      (!p.claimed.includes('passf' + row) || (p.premium && !p.claimed.includes('passp' + row))),
+  )
 }
 export function claimPass(p: Profile, row: number, paid: boolean) {
   const key = 'pass' + (paid ? 'p' : 'f') + row

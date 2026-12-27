@@ -282,3 +282,30 @@
     padding-inline: 0.02em;
   }
 }
+.entry:disabled {
+  opacity: 1;
+  color: #74563f;
+  background: #f5ebd8;
+}
+.task small {
+  color: #90520f;
+}
+@media (max-width: 420px) {
+  .task {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.45em 0.8em;
+  }
+  .task > div:nth-child(2) {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.65em;
+  }
+  .task .btn {
+    grid-area: 1/2/3/3;
+  }
+  .entry .meter {
+    font-size: 0.94em;
+  }
+}

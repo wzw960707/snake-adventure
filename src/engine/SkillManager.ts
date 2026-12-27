@@ -23,13 +23,14 @@ export class SkillManager {
     this.xp += xp
     this.total += xp
   }
-  draft() {
+  draft(revived = false) {
     if (this.xp < this.next) return false
     this.xp -= this.next
     this.level++
     const pool = skills.filter(
       (s) =>
         this.rank(s[0]) < 3 &&
+        !(revived && s[0] === 'revive') &&
         s[2] !== this.banned &&
         (!this.arena ||
           [

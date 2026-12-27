@@ -14,7 +14,9 @@
     "test:ui": "npm run test:browser && npm run test:mobile && npm run test:stress",
     "test:offline": "node tests/offline.mjs",
     "bundle": "npm run build && node scripts/portable.mjs",
-    "balance": "tsx tests/balance.ts"
+    "balance": "tsx tests/balance.ts",
+    "test:review": "node tests/review.mjs",
+    "test:journey": "node tests/journey.mjs"
   },
   "devDependencies": {
     "@fontsource/noto-sans-sc": "^6.0.0",

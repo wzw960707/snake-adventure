@@ -1,3 +1,4 @@
+import { MIN_GAME_SECONDS } from '../systems/PlayerManager'
 import { free, premium, type Reward } from '../data/events'
 import { characters, pets } from '../data/characters'
 import { modes, type Profile } from '../systems/SaveManager'
@@ -79,7 +80,7 @@ export function shop(p: Profile, t: number) {
     `${funds(p)}${tabs(['今日推荐', '装饰', '获取货币'], t)}
  ${
    t === 0
-     ? `<div class="card entry">${icon('star')}<div><h3>冒险笔记</h3><p>下一局冒险结算的玩家经验 +25%，每天限购一次</p></div>${btn('boostBuy', p.boosts ? '待使用' : price(['coins', 80]), 'btn main', !!p.boosts || p.claimed.includes('dayBoost'))}</div>
+     ? `<div class="card entry">${icon('star')}<div><h3>冒险笔记</h3><p>下一局有效冒险结算时玩家经验 +25%，每天限购一次</p></div>${btn('boostBuy', p.boosts ? '待使用' : price(['coins', 80]), 'btn main', !!p.boosts || p.claimed.includes('dayBoost'))}</div>
  <div class="grid">${picks.map((i) => `<div class="card collectible"><div class="portrait">${mascot({ ...plain, skin: i }, true)}</div><h3>${characters[i][0]}</h3>${acquire(p, 'skin', i)}</div>`).join('')}</div>
  <div class="row links">${btn('characters', '所有角色')}${btn('pets', '宠物乐园')}</div>`
      : t === 1
@@ -89,7 +90,12 @@ export function shop(p: Profile, t: number) {
     'wide',
   )
 }
-export function confirmation(type: string, i: number) {
+export function confirmation(type: string, i: number, p: Profile) {
+  const fee: ReturnType<typeof cost> =
+    type === 'premium' ? ['gems', 90] : type === 'note' ? ['coins', 80] : cost(type, i)
+  const shortfall = fee[1] - p[fee[0]]
+  const expiry = new Date((p.day + nextSeason(p.day)) * 86400000).toISOString().slice(0, 10)
+
   const label =
     type === 'skin'
       ? characters[i][0]
@@ -103,8 +109,9 @@ export function confirmation(type: string, i: number) {
   return dialog(
     '确认兑换',
     `<div class="center"><h3>${label}</h3>
- <p class="hint">${type === 'premium' ? '仅限本期赛季，已达等级的高级奖励可立即领取' : type === 'note' ? '下一局有效冒险结算时自动使用' : '兑换成功后将自动装备'}</p>
- <div class="row">${btn('cancel', '取消')}${btn('accept', '确认 ' + price(type === 'premium' ? ['gems', 90] : type === 'note' ? ['coins', 80] : cost(type, i)), 'btn main')}</div></div>`,
+ <p class="hint">${type === 'premium' ? '仅限本期，' + expiry + ' 00:00 UTC 到期。到期前请领取奖励' : type === 'note' ? '下次冒险有效结算时自动使用，未满 ' + MIN_GAME_SECONDS + ' 秒主动退出不消耗' : '兑换成功后将自动装备'}</p>
+ <div class="funds">持有 ${price([fee[0], p[fee[0]]])}　${shortfall > 0 ? '还差 ' + price([fee[0], shortfall]) : '兑换后剩余 ' + price([fee[0], -shortfall])}</div>
+ <div class="row">${btn('cancel', '取消')}${btn('accept', '确认 ' + price(fee), 'btn main', shortfall > 0)}</div></div>`,
     'compact',
     'cancel',
   )

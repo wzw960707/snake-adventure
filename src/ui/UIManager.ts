@@ -4,7 +4,7 @@ import { spend } from '../systems/EconomyManager'
 import { AudioManager } from '../systems/AudioManager'
 import { utcDay } from '../data/worlds'
 import { collectionCount, collections } from '../systems/AchievementManager'
-import { claim } from '../systems/QuestManager'
+import { claim, rewardTab } from '../systems/QuestManager'
 import { owns, equip, purchase, upgradePet, invest } from '../systems/EconomyManager'
 import { playerLevel } from '../systems/PlayerManager'
 import {
@@ -45,6 +45,7 @@ export class UIManager {
   private layer = el('#overlay')
   private save = new SaveManager()
   private p = this.save.load()
+  private unsaved = false
   private audio = new AudioManager(this.p.settings)
   private tab = 0
   private game?: GameEngine
@@ -59,6 +60,8 @@ export class UIManager {
   private lastHUD = ''
   private lastPaint = -Infinity
   private lastSkills = ''
+  private lastHealth = -1
+  private lastXp = -1
   private guided = false
   private observer = new ResizeObserver(() => {
     this.render?.resize()
@@ -95,6 +98,7 @@ export class UIManager {
       const target = e.target as HTMLInputElement,
         k = target.dataset.setting as keyof typeof this.p.settings
       if (!k) return
+      this.syncProfile()
       if (k === 'music' || k === 'sfx') this.p.settings[k] = +target.value / 100
       else this.p.settings[k] = target.checked
       this.quality()
@@ -112,7 +116,32 @@ export class UIManager {
     this.render?.draw()
   }
   private persist() {
-    if (!this.save.save(this.p)) this.tip(this.save.warning)
+    this.unsaved = !this.save.save(this.p)
+    this.saveNotice()
+    if (this.unsaved && !this.panel) this.tip(this.save.warning)
+    return !this.unsaved
+  }
+  private syncProfile() {
+    const latest = this.save.refresh()
+    if (!latest) return
+    // Keep the audio/renderer preferences live. The active run keeps the
+    // equipment and talent values it started with.
+    latest.settings = Object.assign(this.p.settings, latest.settings)
+    this.p = latest
+    this.unsaved = false
+    this.audio.sync()
+    this.quality()
+    if (this.save.warning) this.tip(this.save.warning)
+  }
+  private saveNotice() {
+    this.layer.querySelector('.saveNotice')?.remove()
+    if (!this.unsaved) return
+    const warning = document.createElement('p')
+    warning.className = 'saveNotice'
+    warning.setAttribute('role', 'alert')
+    warning.textContent = this.save.warning
+    this.layer.querySelector('header')?.after(warning)
+    if (this.panel) el('#tip').classList.remove('show')
   }
   private tip(s: string) {
     const t = el('#tip')
@@ -122,9 +151,11 @@ export class UIManager {
     this.toastId = window.setTimeout(() => t.classList.remove('show'), 3500)
   }
   private modal(id = '', html = '') {
+    if (id !== this.panel && !this.unsaved) el('#tip').classList.remove('show')
     this.panel = id
     this.layer.innerHTML = html
     this.app.inert = !!id
+    this.saveNotice()
     if (id) this.layer.querySelector<HTMLElement>('section')?.setAttribute('tabindex', '-1')
     this.layer.querySelector<HTMLElement>('section')?.focus()
   }
@@ -161,6 +192,8 @@ export class UIManager {
     this.guided = false
     this.lastHUD = ''
     this.lastSkills = ''
+    this.lastHealth = -1
+    this.lastXp = -1
     this.resume()
   }
   private resume() {
@@ -207,6 +240,7 @@ export class UIManager {
     this.audio.scene('play', false)
     if (g.status === 'choosing') this.modal('pick', choices(g))
     else if (g.status === 'ended' && !g.settled) {
+      this.syncProfile()
       rollover(this.p)
       const reward = settle(this.p, g)
       this.persist()
@@ -233,11 +267,24 @@ export class UIManager {
     this.lastHUD = key
     el('#score').textContent = g.score.toLocaleString()
     el('#length').textContent = String(g.snake.length)
-    el('#time').textContent = clock(g.time)
-    el('#hp').innerHTML = g.arena ? '<span>比长度</span>' : icon('heart').repeat(g.hp)
+    const late = g.levels.adventure && g.time >= 420
+    el('#time').textContent = late ? '余 ' + clock(480 - Math.floor(g.time)) : clock(g.time)
+    el('#time').classList.toggle('urgent', late)
+    if (this.lastHealth !== g.hp) {
+      const health = el('#hp')
+      health.innerHTML = g.arena ? '<span>比长度</span>' : icon('heart').repeat(g.hp)
+      if (!g.arena) {
+        health.dataset.hp = String(g.hp)
+        health.setAttribute('aria-label', '剩余 ' + g.hp + ' 颗心')
+      }
+      this.lastHealth = g.hp
+    }
     el('#goal').textContent = g.goal
-    el('#progress').innerHTML = 'Lv.' + m.level + meter(m.xp, m.next)
     const list = JSON.stringify(m.levels)
+    if (this.lastXp !== m.xp || this.lastSkills !== list) {
+      el('#progress').innerHTML = 'Lv.' + m.level + meter(m.xp, m.next)
+      this.lastXp = m.xp
+    }
     if (list !== this.lastSkills) {
       el('#skills').innerHTML = build(g)
       this.lastSkills = list
@@ -343,20 +390,21 @@ export class UIManager {
       this.tip('资源不足或条件未满足')
       return
     }
-    this.persist()
+    const saved = this.persist()
     this.hub(this.panel, this.tab, true)
-    this.tip(message)
+    if (saved) this.tip(message)
   }
   private pending?: { id: string; tab: number; type: string; i: number; scroll: number }
   private confirm(type: string, i: number) {
     this.pending = { id: this.panel, tab: this.tab, type, i, scroll: el('.inside').scrollTop }
-    this.modal('confirm', confirmation(type, i))
+    this.modal('confirm', confirmation(type, i, this.p))
   }
   private redeem(accept: boolean) {
     if (!this.pending) return
     const { id, tab, type, i, scroll } = this.pending,
       p = this.p
     this.pending = undefined
+    let message = ''
     if (accept) {
       let ok = false
       if (type === 'premium') ok = unlockPass(p)
@@ -368,18 +416,22 @@ export class UIManager {
         }
       } else ok = purchase(p, type, i)
       if (ok) {
-        this.persist()
-        this.audio.cue('coin')
-      }
-      this.tip(ok ? '兑换成功' : '余额不足或已拥有')
+        if (this.persist()) {
+          message = '兑换成功'
+          this.audio.cue('coin')
+        }
+      } else message = '余额不足或已拥有'
     }
     this.hub(id, tab)
     el('.inside').scrollTop = scroll
+    if (message) this.tip(message)
   }
   private action(value: string) {
     const [id, param, num] = value.split(':'),
-      g = this.game,
-      p = this.p
+      g = this.game
+    const displayedPetLevel = id === 'raise' ? this.p.petLevels[+param] : undefined
+    if (!g || g.status === 'ended') this.syncProfile()
+    const p = this.p
     if (!g && rollover(p)) {
       this.persist()
       if (this.panel) {
@@ -400,9 +452,11 @@ export class UIManager {
       case 'book':
       case 'dress':
       case 'modes':
-      case 'tasks':
       case 'tutorial':
         this.hub(id)
+        break
+      case 'tasks':
+        this.hub(id, Math.max(0, rewardTab(p)))
         break
       case 'premium':
         this.confirm('premium', 0)
@@ -456,8 +510,9 @@ export class UIManager {
         }
         break
       case 'next':
-        if (g?.won) {
-          p.stage++
+        if (g?.won && g.options.mode === 'adventure' && g.options.stage + 1 < p.stars.length) {
+          p.mode = 'adventure'
+          p.stage = g.options.stage + 1
           this.persist()
           this.play()
         }
@@ -471,6 +526,11 @@ export class UIManager {
         this.change(equip(p, param, +num), '已装备')
         break
       case 'raise':
+        if (displayedPetLevel !== p.petLevels[+param]) {
+          this.hub('pets', 0, true)
+          this.tip('宠物等级已变化，请核对升级价格')
+          break
+        }
         this.change(upgradePet(p, +param), '宠物升级！')
         break
       case 'invest':
@@ -499,8 +559,14 @@ export class UIManager {
         setTimeout(() => node.classList.remove('patted'), 650)
         break
       }
-      case 'start':
       case 'retry':
+        if (g) {
+          p.mode = g.options.mode
+          p.stage = g.options.stage
+        }
+        this.play()
+        break
+      case 'start':
         this.play()
         break
       case 'pause':
@@ -592,6 +658,7 @@ export class UIManager {
     if (this.input.mouse) this.render!.aim(e.clientX, e.clientY)
     else {
       const s = el('#stick')
+      el('#stick i').style.transform = ''
       s.style.display = 'block'
       s.style.left = e.clientX + 'px'
       s.style.top = e.clientY + 'px'
@@ -607,7 +674,10 @@ export class UIManager {
     const x = e.clientX - i.x,
       y = e.clientY - i.y,
       d = Math.hypot(x, y)
-    if (d < 6) return
+    if (d < 6) {
+      el('#stick i').style.transform = ''
+      return
+    }
     i.moved = true
     this.game.snake.steer(Math.atan2(y, x))
     const r = Math.min(32, d) / d

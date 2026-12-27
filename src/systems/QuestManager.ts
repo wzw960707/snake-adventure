@@ -77,8 +77,9 @@ export function getProgress(p: Profile, tab: number, i: number) {
   const done = p.claimed.includes(key)
   return { goal, value, done, key, can: !done && value >= goal.target }
 }
-export const availableReward = (p: Profile) =>
-  goalSets.some((set, t) => set.some((_, i) => getProgress(p, t, i).can))
+export const rewardTab = (p: Profile) =>
+  goalSets.findIndex((set, t) => set.some((_, i) => getProgress(p, t, i).can))
+export const availableReward = (p: Profile) => rewardTab(p) !== -1
 export function claim(p: Profile, tab: number, i: number) {
   const { goal, can, key } = getProgress(p, tab, i)
   if (!can) return false

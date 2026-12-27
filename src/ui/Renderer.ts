@@ -1,5 +1,5 @@
 import { styles } from '../engine/Arena'
-import { W, H, TAU, clamp } from '../engine/core'
+import { W, H, TAU, clamp, sq } from '../engine/core'
 import { characters, tints } from '../data/characters'
 import { foods } from '../engine/FoodManager'
 import { mascot, plain, petArt, type Outfit } from '../art/mascot'
@@ -330,7 +330,15 @@ export class Renderer {
       circle(c, x - 3, y - 5, r * 0.78, '#a6b6c6')
       circle(c, x - r * 0.33, y - r * 0.5, r * 0.23, '#d6ece9')
     }
+    const seekingChest = g.levels.adventure && g.levels.current.goal === 'treasure'
+    let chestInView = false
+    let nearestChest
     for (const f of g.food.items) {
+      if (seekingChest && f.type === 6) {
+        if (f.x >= this.ox && f.x <= this.ox + w && f.y >= this.oy && f.y <= this.oy + h)
+          chestInView = true
+        else if (!nearestChest || sq(f, s) < sq(nearestChest, s)) nearestChest = f
+      }
       if (f.x < this.ox - 30 || f.x > this.ox + w + 30 || f.y < this.oy - 30 || f.y > this.oy + h + 30)
         continue
       const rare = f.type >= 4 && f.type <= 7,
@@ -347,6 +355,16 @@ export class Renderer {
       const img = this.food[f.type]
       if (available(img)) c.drawImage(img, f.x - sz / 2, y - sz / 2, sz, sz)
       else circle(c, f.x, f.y, 10, foods[f.type][4])
+    }
+    if (!chestInView && nearestChest) {
+      label(
+        c,
+        '宝箱',
+        clamp(nearestChest.x, this.ox + 26, this.ox + w - 26),
+        clamp(nearestChest.y, this.oy + 23, this.oy + h - 14),
+        '#fff196',
+        Math.max(16, 12 / k),
+      )
     }
     for (const e of g.enemies.list) {
       const { r, x, y, kind } = e

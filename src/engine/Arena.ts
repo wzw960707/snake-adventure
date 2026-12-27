@@ -75,25 +75,31 @@ export class Arena {
         }
       }
     }
+    // Resolve all contacts from the same frame. Applying the first penalty
+    // immediately used to make the other head invulnerable to that collision.
+    const impacts: [SnakeController, number][] = []
     for (const s of this.snakes) {
       if (s.hurt > 0) continue
+      const radius = s === snake ? g.radius : 10
       for (const other of this.snakes) {
         if (other === s || other.hurt > 0) continue
-        const head = sq(s, other) < 20 ** 2
-        if ((head && other.length >= s.length) || other.body.some((b) => sq(b, s) < 16 ** 2)) {
-          s.bounce(angle(other, s))
-          if (s === snake) g.damage('撞到对手')
-          else this.penalty(s)
+        const head = sq(s, other) < (radius + (other === snake ? g.radius : 10)) ** 2
+        if (head ? other.length >= s.length : other.body.some((b) => sq(b, s) < (radius + 6) ** 2)) {
+          impacts.push([s, angle(other, s)])
           break
         }
       }
+    }
+    for (const [s, direction] of impacts) {
+      s.bounce(direction)
+      if (s === snake) g.damage('撞到对手')
+      else this.penalty(s)
     }
     while (food.items.length < 50) {
       const n = food.items.length
       food.spawn()
       if (food.items.length === n) break
     }
-    if (g.time >= 180) g.finish(this.rank === 1, '长度第 ' + this.rank + ' 名')
   }
   shrink(bot: SnakeController) {
     bot.length = clamp(bot.length - 8, 7, 999)

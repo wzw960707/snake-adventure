@@ -75,12 +75,16 @@ export function migrate(raw: string): Profile {
   for (const k of ['stats', 'daily', 'weekly', 'activity'] as const) p[k] = dict(v[k])
   p.premium = v.premium === true
   if (typeof v.name === 'string' && /^[\p{L}\d_ ]{1,10}$/u.test(v.name)) p.name = v.name
+  // Month and pass-expiry rendering require a valid date through the next season.
+  if (p.day > 100_000_000 - 30) p.day = 0
   if (typeof v.mode === 'string' && Object.hasOwn(modes, v.mode)) p.mode = v.mode
   if (Array.isArray(v.owned))
     p.owned = [
       ...new Set<number>([
         0,
-        ...v.owned.filter((i: unknown) => num(i, -1, characters.length - 1) !== -1),
+        ...v.owned.filter(
+          (i: unknown) => Number.isInteger(i) && num(i, -1, characters.length - 1) !== -1,
+        ),
       ]),
     ]
   for (const k of ['claimed', 'decor'] as const)
@@ -112,6 +116,7 @@ export function migrate(raw: string): Profile {
       .filter(
         (rec: RecordEntry) =>
           rec &&
+          typeof rec.mode === 'string' &&
           Object.hasOwn(modes, rec.mode) &&
           ['score', 'length', 'time', 'date'].every(
             (k) => num(rec[k as keyof RecordEntry], -1, 1e14) >= 0,
@@ -123,50 +128,78 @@ export function migrate(raw: string): Profile {
 export class SaveManager {
   warning = ''
   private readOnly = false
+  private snapshot?: string | null
   constructor(private storage?: Pick<Storage, 'getItem' | 'setItem'>) {
     if (!storage)
       try {
         this.storage = window.localStorage
       } catch {
-        this.warning = '本地存储不可用，本次进度仅在页面内保留'
+        this.warning = '本地存储不可用，进度仅在本页保留'
       }
   }
-  load() {
+  load(): Profile {
+    if (!this.storage) return fresh()
+    this.warning = ''
+    this.readOnly = false
     for (const key of [SAVE_KEY, SAVE_KEY + '.bak']) {
+      let raw
       try {
-        const raw = this.storage?.getItem(key)
-        if (!raw) continue
+        raw = this.storage.getItem(key) ?? null
+      } catch {
+        // A read failure is not an empty slot. Never replace unseen progress.
+        this.readOnly = true
+        this.warning = '存档读取失败，进度仅在本页保留'
+        return fresh()
+      }
+      if (key === SAVE_KEY) this.snapshot = raw
+      if (!raw) continue
+      try {
         const p = migrate(raw)
-        if (key.endsWith('.bak')) this.warning = '已从备份恢复进度'
+        if (key !== SAVE_KEY) this.warning = '已从备份恢复进度'
         return p
       } catch (e) {
         if ((e as Error).message === '需要更新版本') {
           this.readOnly = true
           this.warning = '发现较新版本的存档，本次不会覆盖'
-          break
+          return fresh()
         }
-        this.warning = '本地存档异常，已尝试恢复'
+        this.warning = '存档损坏，未找到可用备份'
       }
     }
     return fresh()
   }
+  // Pull before applying each action, including settlement of an in-flight game.
+  refresh() {
+    if (this.storage && !this.readOnly) {
+      try {
+        if ((this.storage.getItem(SAVE_KEY) ?? null) !== this.snapshot) return this.load()
+      } catch {
+        // save() will report the failure without overwriting unseen data.
+      }
+    }
+  }
   save(p: Profile) {
     if (this.readOnly || !this.storage) return false
     try {
-      const old = this.storage.getItem(SAVE_KEY)
-      if (old) {
-        let valid = true
-        try {
-          migrate(old)
-        } catch {
-          valid = false
-        }
-        if (valid) this.storage.setItem(SAVE_KEY + '.bak', old)
+      const old = this.storage.getItem(SAVE_KEY) ?? null
+      if (old !== (this.snapshot ?? null)) {
+        this.warning = '其他页面刚更新了存档，本次更改未保存'
+        return false
       }
-      this.storage.setItem(SAVE_KEY, JSON.stringify(p))
+      const next = JSON.stringify(p)
+      this.storage.setItem(SAVE_KEY, next)
+      this.snapshot = next
+      this.warning = ''
+      // A full backup slot must not prevent a smaller primary update.
+      try {
+        if (old) migrate(old)
+        this.storage.setItem(SAVE_KEY + '.bak', old || next)
+      } catch {
+        // Preserve the last usable backup if the previous primary was corrupt.
+      }
       return true
     } catch {
-      this.warning = '保存失败，请检查浏览器存储空间'
+      this.warning = '保存失败，进度仅在本页保留，请检查存储空间'
       return false
     }
   }

@@ -112,6 +112,8 @@ export const dailyRules = [
   ['烈焰考验', '危险区频发 · 初始火焰冲击'],
 ] as const
 export const utcDay = (date = Date.now()) => Math.floor(date / 86400000)
+export const utcWeek = (day: number) => Math.floor((day + 3) / 7)
+export const utcMonth = (day: number) => new Date(day * 86400000).toISOString().slice(0, 7)
 export function dayRule(day: number) {
   return (day * 5 + 3) >>> 0
 }

@@ -1,4 +1,4 @@
-import { rewards } from '../systems/SeasonManager'
+import { rewards, hasPassReward } from '../systems/SeasonManager'
 import { availableReward } from '../systems/QuestManager'
 import { levels } from '../data/worlds'
 import { scene } from '../art/scene'
@@ -22,7 +22,7 @@ export function home(p: Profile) {
  <button data-action="settings" aria-label="设置" class="round settings">${icon('gear')}</button>
  </header>
  ${title()}
- <aside class="shortcuts">${nav('season', '赛季通行证', 'pass')}${nav(
+ <aside class="shortcuts">${nav('season', '赛季通行证', 'pass', hasPassReward(p))}${nav(
    'events',
    '活动',
    'gift',
