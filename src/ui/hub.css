@@ -1,0 +1,284 @@
+.season {
+  --world: #c3a1ff;
+}
+.season > .icon,
+.event > .icon {
+  width: 3.4em;
+}
+.tiers {
+  display: grid;
+  grid-template-columns: 3em 1fr 1fr;
+  gap: 0.7em;
+  text-align: center;
+  align-items: center;
+}
+.reward svg {
+  width: 1.72em;
+  height: 1.72em;
+}
+.emptyList {
+  padding: 2em 0;
+  text-align: center;
+}
+.emptyList > .icon {
+  width: 5.7em;
+}
+.mini {
+  width: 7em;
+}
+.links {
+  margin-top: 1em;
+}
+@media (max-width: 600px) {
+  .seasonPanel .btn,
+  .tiers .btn {
+    font-size: 0.84em;
+    padding: 0.4em;
+  }
+  .event .reward {
+    font-size: 0.79em;
+    padding: 0.4em;
+  }
+  .tiers {
+    gap: 0.46em;
+  }
+  .season .icon {
+    width: 2.25em;
+  }
+  .season h3 {
+    font-size: 1em;
+  }
+}
+.tabs,
+.funds,
+.entry,
+.world,
+.stars,
+.portrait,
+.list,
+.grid,
+.fitting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tabs {
+  gap: 0.56em;
+  flex-wrap: wrap;
+  margin: 0.18em auto 1.2em;
+  font-size: 0.95em;
+}
+.tabs .btn {
+  padding-inline: 1em;
+}
+.funds {
+  gap: 0.25em;
+}
+.funds .icon {
+  width: 1.55em;
+}
+.list {
+  flex-direction: column;
+  gap: 0.83em;
+  padding: 0.64em 0.5em;
+  align-items: stretch;
+}
+.entry {
+  gap: 1em;
+  padding: 0.74em 1em;
+  text-align: left;
+  justify-content: space-between;
+}
+.entry > div:first-of-type {
+  flex: 1;
+}
+.entry > .icon:first-child {
+  width: 3em;
+  color: #329e9d;
+}
+.entry > p {
+  font-size: 0.88em;
+}
+.entry > b:first-child {
+  min-width: 2.58em;
+  padding: 0.3em 0.48em;
+  background: #fff1b6;
+  color: #9e551c;
+  text-align: center;
+  border-radius: 1em;
+}
+.entry .btn,
+.grid .btn,
+.fitting .btn {
+  font-size: 0.87em;
+}
+.entry .meter {
+  font-size: 0.8em;
+  margin-top: 0.27em;
+}
+.task > div:nth-child(2) {
+  text-align: center;
+  font-size: 0.91em;
+}
+.task small {
+  color: #d28318;
+}
+.selected {
+  border-color: #46aa44;
+  background: #efffcf;
+  box-shadow: 0 3px #398531;
+}
+.world {
+  background: linear-gradient(150deg, #fffae7, var(--world));
+  justify-content: space-between;
+  text-align: center;
+  padding: 1em;
+  border-radius: 1.25em;
+  border: 2px solid #bb7d39;
+  margin-bottom: 0.4em;
+}
+.world p {
+  font-size: 0.85em;
+}
+.world .round .icon {
+  width: 1.24em;
+}
+.stars .icon {
+  width: 1.65em;
+}
+.stars:empty {
+  display: none;
+}
+.empty {
+  filter: grayscale(1);
+  opacity: 0.36;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(158px, 45%), 1fr));
+  align-items: stretch;
+  gap: 1em;
+  margin-top: 1.2em;
+}
+.collectible {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0.78em 0.5em;
+  gap: 0.34em;
+  text-align: center;
+  overflow: hidden;
+}
+.collectible .row {
+  margin-top: auto;
+  gap: 0.48em;
+}
+.collectible .btn {
+  padding: 0.4em 0.8em;
+}
+.collectible small {
+  color: #9a643d;
+  background: #f6eac9;
+  padding: 0 0.75em;
+  border-radius: 1em;
+  line-height: 1.75;
+}
+.rarity1 small {
+  background: #cff5ff;
+  color: #346fbe;
+}
+.rarity2 small {
+  background: #efe1ff;
+  color: #8b4ace;
+}
+.rarity3 small {
+  background: #ffe293;
+  color: #b64a13;
+}
+.rarity4 small {
+  background: #ffdded;
+  color: #e32c76;
+}
+.portrait {
+  width: 5.7em;
+  height: 5.2em;
+}
+.portrait svg {
+  height: 100%;
+  width: 100%;
+}
+.portrait .emblem {
+  font-size: 1.6em;
+}
+.portrait .emblem svg {
+  width: 70%;
+}
+.unknown {
+  filter: grayscale(0.8);
+  opacity: 0.62;
+}
+.swatch {
+  width: 1em;
+  height: 1em;
+  border-radius: 1em;
+  border: 1px solid #58351f66;
+}
+.fitting {
+  gap: 1.6em;
+}
+.preview {
+  width: 12em;
+}
+.fitting .row {
+  justify-content: flex-start;
+  gap: 0.6em;
+  margin-top: 0.36em;
+}
+#playerName {
+  border: 2px solid #c28d4a;
+  border-radius: 1em;
+  padding: 0.45em;
+  width: 10em;
+  background: white;
+}
+@media (max-width: 650px) {
+  .grid {
+    gap: 0.72em;
+    grid-template-columns: 1fr 1fr;
+  }
+  .tabs .btn {
+    padding-inline: 0.68em;
+  }
+  .entry {
+    gap: 0.54em;
+    padding: 0.66em 0.5em;
+  }
+  .entry > div h3 {
+    font-size: 1em;
+  }
+  .task .btn {
+    padding-inline: 0.6em;
+  }
+  .task .funds {
+    font-size: 0.93em;
+  }
+  .stars .icon {
+    width: 1.3em;
+  }
+  .world {
+    padding: 0.7em 0.54em;
+  }
+  .world .round {
+    font-size: 0.88em;
+  }
+  .fitting {
+    display: block;
+  }
+  .preview {
+    width: 8em;
+    margin: 0 auto;
+  }
+  .list {
+    padding-inline: 0.02em;
+  }
+}

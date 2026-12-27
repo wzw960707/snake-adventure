@@ -1,0 +1,41 @@
+// Name, signature color, shade, highlight, motif, rarity
+export const characters = [
+  ['小青蛇', '#8fe535', '#36aa40', '#dfff77', 'sprout', 0],
+  ['草莓蛇', '#ff7486', '#e23256', '#ffc1ac', 'berry', 0],
+  ['西瓜蛇', '#32cc82', '#218770', '#bbf66c', 'melon', 0],
+  ['企鹅蛇', '#588ccc', '#304b78', '#89dcff', 'penguin', 1],
+  ['恐龙蛇', '#77d482', '#278472', '#caef60', 'dino', 1],
+  ['兔兔蛇', '#ffebfa', '#df80b6', '#fff', 'rabbit', 1],
+  ['熊猫蛇', '#fcfaf3', '#939aa3', '#fff', 'panda', 1],
+  ['小龙蛇', '#ffaa32', '#ca3930', '#ffeb61', 'dragon', 2],
+  ['幽灵蛇', '#ba92fe', '#674dcb', '#f8c7ff', 'ghost', 2],
+  ['黄金蛇', '#ffd033', '#e48116', '#ffffae', 'crown', 3],
+  ['星空蛇', '#7e84ff', '#4a36b2', '#d895ff', 'stars', 3],
+  ['机甲蛇', '#95b6d5', '#485b87', '#befdff', 'robot', 2],
+  ['薄荷蛇', '#5fe8dd', '#16a8b6', '#bcffed', 'mint', 0],
+  ['蜜桃蛇', '#ffac82', '#ea6870', '#fff4bd', 'peach', 1],
+  ['柠檬蛇', '#fcef43', '#ea9a1c', '#fffdb9', 'lemon', 0],
+  ['泡泡蛇', '#84dcff', '#387ede', '#d7fff6', 'bubble', 1],
+  ['魔法蛇', '#b584f1', '#7c439f', '#ffa5e1', 'witch', 2],
+  ['奶牛蛇', '#fffae1', '#b78b69', '#fff', 'cow', 1],
+  ['火焰蛇', '#ff6339', '#de304a', '#ffd333', 'flame', 3],
+  ['月光蛇', '#969af7', '#704fad', '#f8eeff', 'moon', 4],
+  ['极光蛇', '#69edcf', '#6857d8', '#ffb6ee', 'aurora', 4],
+] as const
+export const pets = [
+  ['奶糖兔', '#fff8ee', '经验加成', 0],
+  ['小狐狸', '#ff994d', '金币加成', 0],
+  ['抱抱熊', '#c68c61', '周期护盾', 1],
+  ['布丁猫', '#ffd384', '稀有食物', 1],
+  ['小飞龙', '#7bdc85', '种子增伤', 2],
+  ['企鹅仔', '#7196ce', '怪物减速', 1],
+  ['花精灵', '#f594cf', '吸收范围', 2],
+  ['云团羊', '#fff6e3', '受击保护', 0],
+  ['小蜜蜂', '#ffdd55', '冲刺恢复', 0],
+  ['啾啾鸟', '#8be1ff', '连击时间', 1],
+  ['南瓜仔', '#ff9349', '暴击概率', 2],
+  ['星空鹿', '#ae9cff', '宝箱金币', 3],
+  ['雪绒狐', '#b1e6ff', '雪花护盾', 3],
+] as const
+export const rarity = ['普通', '稀有', '史诗', '传说', '神话']
+export const tints = ['', '#ff8995', '#69dcff', '#ffd860', '#c99aff']
