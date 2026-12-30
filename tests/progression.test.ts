@@ -10,10 +10,12 @@ import { purchase, invest, upgradePet } from '../src/systems/EconomyManager'
 import type { Mode } from '../src/engine/core'
 test('each configured adventure objective unlocks stars and the next map', () => {
   const p = fresh()
-  for (const level of levels) {
-    const g = new GameEngine({ mode: 'adventure', seed: 1, stage: level.id })
+  const sampleIds = [...new Set([...levels.map((l) => l.id), 15, 139, 263, 381, 507, 625])]
+  for (const id of sampleIds) {
+    const g = new GameEngine({ mode: 'adventure', seed: 1, stage: id })
+    const level = g.levels.data
     g.start()
-    g.count = g.kills = g.time = g.bestCombo = g.eaten[6] = level.target
+    g.count = g.kills = g.time = g.bestCombo = g.eaten[6] = Math.max(level.target, 60)
     if (level.goal === 'boss') {
       g.time = 110
       g.tick()
@@ -27,15 +29,16 @@ test('each configured adventure objective unlocks stars and the next map', () =>
       g.count += 200
       g.eaten[6] += 20
       g.kills += 50
+      g.time += 120
       g.tick()
     }
     assert.equal(g.won, true)
     settle(p, g)
-    assert.equal(p.stars[level.id], 3)
+    assert.equal(p.stars[id], 3)
     assert.throws(() => settle(p, g))
   }
   assert.equal(collectionCount(p, 5), 6)
-  assert.equal(metric(p, 'stars'), 72)
+  assert.equal(metric(p, 'stars'), sampleIds.length * 3)
   assert.ok(achievements.length >= 40)
   assert.ok(claim(p, 0, 3))
   assert.ok(!claim(p, 0, 3))

@@ -1,4 +1,5 @@
 import { levels, worlds, worldEnvs, ruleFor } from '../data/worlds'
+import { runtimeLevel } from '../data/chapters'
 import { W, H, sq, angle, clamp, move, type Point } from './core'
 import type { GameEngine, Options } from './GameEngine'
 
@@ -27,7 +28,7 @@ export class LevelManager {
     return worldEnvs[this.world] || worldEnvs[0]
   }
   constructor(public options: Options) {
-    this.data = levels[options.stage] || levels[0]
+    this.data = options.mode === 'adventure' ? runtimeLevel(options.stage) : levels[options.stage] || levels[0]
     if (options.mode === 'adventure') this.world = this.data.world
     if (options.mode === 'daily') {
       this.rule = ruleFor(options.seed)

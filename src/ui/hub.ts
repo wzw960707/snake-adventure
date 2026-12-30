@@ -1,5 +1,6 @@
 import { characters, pets, rarity, tints } from '../data/characters'
-import { dailyRules, levels, ruleFor, utcDay, worlds } from '../data/worlds'
+import { dailyRules, ruleFor, utcDay, worlds } from '../data/worlds'
+import { listPackLevels, runtimeLevel, type PackId } from '../data/chapters'
 import { skills, synergies } from '../data/skills'
 import type { Reward } from '../data/events'
 import { foods } from '../engine/FoodManager'
@@ -80,22 +81,25 @@ export function modePicker(p: Profile) {
   )
 }
 export function stages(p: Profile, world: number) {
-  const cards = levels
-    .filter((l) => l.world === world)
-    .map((l) => {
-      const locked = !!l.id && !p.stars[l.id - 1]
+  const packId = (Math.max(0, Math.min(5, world)) + 1) as PackId
+  const entries = listPackLevels(packId)
+  const cards = entries
+    .map(({ level, stage, day, slot, data }) => {
+      const locked = !!stage && !p.stars[stage - 1]
+      const rt = runtimeLevel(stage)
+      const tag = `${data.terrain.kind}${data.kind === 'boss' ? ' · 首领' : ''} · ${data.ecology.kind}`
       return btn(
-        'stage:' + l.id,
-        `<b>${locked ? icon('lock') : l.code}</b><div><h3>${l.name}</h3><p>${l.objectives.map((o) => o.description).join(' → ')}</p></div><div class="stars">${[1, 2, 3].map((n) => `<span class="${p.stars[l.id] >= n ? '' : 'empty'}">${icon('star')}</span>`).join('')}</div>`,
-        'card entry ' + (p.stage === l.id ? 'selected' : ''),
+        'stage:' + stage,
+        `<b>${locked ? icon('lock') : `D${day}·${slot}`}</b><div><h3>#${level} ${data.name}</h3><p>${rt.objectives.map((o) => o.description).join(' → ')} (${tag})</p></div><div class="stars">${[1, 2, 3].map((n) => `<span class="${p.stars[stage] >= n ? '' : 'empty'}">${icon('star')}</span>`).join('')}</div>`,
+        'card entry ' + (p.stage === stage ? 'selected' : ''),
         locked,
       )
     })
     .join('')
   return dialog(
-    '冒险地图',
-    `<div class="world" style="--world:${worlds[world][3]}">${btn('world:' + ((world + 5) % 6), icon('back'), 'round')}<div><h3>${world + 1} · ${worlds[world][0]}</h3><p>${worlds[world][2]}</p></div>${btn('world:' + ((world + 1) % 6), icon('chev'), 'round')}</div>
- <div class="list">${cards}</div><p class="hint">8 分钟内过关得一星，剩余至少两心加一星，5 分钟内无伤再加一星。</p>`,
+    '冒险地图 · 全年 365 天 730 关',
+    `<div class="world" style="--world:${worlds[world][3]}">${btn('world:' + ((world + 5) % 6), icon('back'), 'round')}<div><h3>第 ${packId} 章 · ${worlds[world][0]}（${entries[0].level}–${entries[entries.length - 1].level} 关）</h3><p>${worlds[world][2]}</p></div>${btn('world:' + ((world + 1) % 6), icon('chev'), 'round')}</div>
+ <div class="list">${cards}</div><p class="hint">每天 2 关共 730 关 · 8 分钟内过关得一星，剩余至少两心加一星，5 分钟内无伤再加一星。</p>`,
     '',
     'modes',
   )

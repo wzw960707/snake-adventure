@@ -2,7 +2,7 @@ import type { GameEngine } from '../engine/GameEngine'
 import type { Profile } from './SaveManager'
 import { skills } from '../data/skills'
 import { characters, pets } from '../data/characters'
-import { levels, utcDay, utcWeek, utcMonth } from '../data/worlds'
+import { utcDay, utcWeek, utcMonth } from '../data/worlds'
 import { LocalLeaderboard } from './Leaderboard'
 import { accumulate } from './QuestManager'
 
@@ -133,8 +133,8 @@ export function settle(p: Profile, g: GameEngine) {
   news.push(...grantLevelRewards(p))
   if (mode === 'adventure') {
     const stars = g.levels.stars(g)
-    if (stars && !p.stars[stage] && levels[stage + 1])
-      news.push('开启新关卡 · ' + levels[stage + 1].name)
+    if (stars && !p.stars[stage] && stage + 1 < 730)
+      news.push('开启新关卡 · 第' + (stage + 2) + '关')
     p.stars[stage] = Math.max(stars, p.stars[stage])
     p.stats['map' + g.levels.world] = 1
     if (g.bossKilled) p.stats['boss' + g.levels.world] = 1

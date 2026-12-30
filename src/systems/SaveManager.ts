@@ -42,7 +42,7 @@ export function fresh() {
     owned: [0],
     petLevels: pets.map<number>((_, i) => (i ? 0 : 1)),
     decor: ['color0', 'hat0', 'tail0', 'trail0', 'face0'],
-    stars: Array<number>(24).fill(0),
+    stars: Array<number>(730).fill(0),
     talents: Array<number>(30).fill(0),
     stats: {} as Metrics,
     claimed: [] as string[],

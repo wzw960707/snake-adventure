@@ -1,6 +1,6 @@
 import { rewards, hasPassReward } from '../systems/SeasonManager'
 import { availableReward } from '../systems/QuestManager'
-import { levels } from '../data/worlds'
+import { runtimeLevel } from '../data/chapters'
 import { scene } from '../art/scene'
 import { title } from '../art/title'
 import { icon } from '../art/icons'
@@ -30,7 +30,7 @@ export function home(p: Profile) {
    rewards(p).some((e) => !p.claimed.includes(e.key) && e.value >= e.target),
  )}${nav('rank', '排行榜', 'trophy')}</aside>
  <div class="heroes"><button class="hero" data-action="pat" aria-label="轻触小蛇">${mascot(p.outfit)}</button><button class="friend" data-action="pets" aria-label="伙伴">${petArt(p.pet)}</button></div>
- <div class="actions"><button data-action="modes" class="mode">${icon('map')}<b>${modes[p.mode]}${p.mode === 'adventure' ? ' · ' + levels[p.stage].code : ''}</b>${icon('swap')}</button>
+ <div class="actions"><button data-action="modes" class="mode">${icon('map')}<b>${modes[p.mode]}${p.mode === 'adventure' ? ' · ' + runtimeLevel(p.stage).code : ''}</b>${icon('swap')}</button>
  <button class="start" data-action="start">${icon('play')}<span>开始游戏</span></button></div>
  </div>
  <nav class="dock">${nav('characters', '角色', 'snake')}${nav('pets', '宠物', 'pet')}${nav('talents', '天赋', 'tree')}${nav('book', '图鉴')}${nav('tasks', '任务', 'quest', availableReward(p))}${nav('shop', '商店')}</nav>
