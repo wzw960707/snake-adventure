@@ -5,6 +5,7 @@ import {
   adventureSlot,
   type AdventureLevel,
   type LevelNumber,
+  type RegularLevel,
   type StarChallenge,
 } from '../src/data/chapters/types'
 
@@ -132,15 +133,14 @@ function challenge(star: StarChallenge) {
   return star.kind + ' ' + (star.kind === 'finishWithin' ? star.seconds + 's' : star.target)
 }
 
-function goals(level: Level) {
-  if (level.kind === 'boss') return 'boss(1)'
+function goals(level: RegularLevel<3>) {
   return level.objectives
     .map(({ mode, goals }) => {
       assert.equal(mode, goals.length === 1 ? 'single' : 'all')
       return goals
         .map((g) => {
           assert.ok('target' in g)
-          const enemy = g.goal === 'kill' && g.enemy ? g.enemy + ',' : ''
+          const enemy = g.goal === 'kill' && g.enemy !== undefined ? g.enemy + ',' : ''
           return `${g.goal}(${enemy}${g.target})`
         })
         .join('+')
@@ -189,7 +189,9 @@ test('six distinct three-phase bosses rotate refuges, with a rehearsal and a qui
   for (const [i, n] of bossNumbers.entries()) {
     const level = pack3[n]
     const { boss, stars, terrain } = level
+    assert.equal(boss.id, 'cinderBehemoth')
     assert.equal(boss.name, names[i])
+    assert.ok(Object.values(boss.env).every((value) => Number.isFinite(value) && value > 0))
     assert.equal(boss.arenaRule, 'rotate')
     assert.equal(terrain.refuge, ['outerRing', 'sideBays', 'center', 'diagonal'][i % 4])
     assert.deepEqual(stars.second, { kind: 'finishWithin', seconds: limits[i] })
@@ -213,12 +215,40 @@ test('six distinct three-phase bosses rotate refuges, with a rehearsal and a qui
   }
 })
 
+test('wave formations keep the core enemies and attack order of each rhythm', () => {
+  for (const { name, waves } of levels) {
+    const enemies = waves.waves.flatMap((w) => w.enemies)
+    switch (waves.rhythm) {
+      case 'siege':
+        assert.deepEqual(waves.waves[0].enemies, ['warden', 'sniper'], name)
+        break
+      case 'drip':
+        assert.equal(enemies.filter((kind) => kind === 'grazer').length, 3, name)
+        break
+      case 'rush':
+        assert.deepEqual(enemies, ['charger', 'charger', 'charger'], name)
+        break
+      case 'relay':
+        assert.deepEqual(
+          waves.waves.map((w) => w.enemies[0]),
+          ['grazer', 'sniper', 'charger'],
+          name,
+        )
+        break
+      default:
+        assert.fail(`${name} 的波次节奏不在熔脉断层表中`)
+    }
+  }
+})
+
 test('every wave is telegraphed and offers enough enemies before the time challenge expires', () => {
   for (const level of levels) {
     const { ecology, waves, stars, name } = level
     assert.ok(ecology.warningSec > 0 && ecology.activeSec > 0, name)
     assert.ok(ecology.warningSec + ecology.activeSec < ecology.periodSec, name)
     assert.ok(waves.warningSec > 0 && waves.waves.length > 0, name)
+    const period = cycleSeconds(level)
+    assert.ok(Number.isFinite(period) && period >= waves.periodSec, name)
     let last = 0
     for (const w of waves.waves) {
       assert.ok(w.atSec >= last && w.atSec >= waves.warningSec && w.atSec < waves.periodSec, name)
@@ -235,7 +265,7 @@ test('every wave is telegraphed and offers enough enemies before the time challe
       if (goal.goal === 'time') assert.ok(goal.target < limit, name)
       if (goal.goal !== 'kill') continue
       let available = 0
-      for (let start = 0; start < limit; start += cycleSeconds(level)) {
+      for (let start = 0; start < limit; start += period) {
         for (const w of waves.waves) {
           if (start + w.atSec >= limit) break
           available += w.enemies.filter((kind) => goal.enemy === undefined || kind === goal.enemy).length

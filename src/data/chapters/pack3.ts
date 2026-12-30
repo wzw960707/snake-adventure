@@ -195,7 +195,7 @@ function wavePlan(
   const flank = compass[(direction + (Math.floor(index / floors.length) % 2 ? 3 : 1)) % 4]
   const warningSec = upcoming ? guardians[upcoming].phases[0].warningSec : resting ? 3 : 2
   const maxAlive = resting || upcoming ? 4 : rhythm === 'siege' ? 7 : 6
-  // 以热区持续时间为基准安排换位，突袭和接力会提前两秒切入。
+  // 用热区持续时间安排第二个方向的出兵时机，突袭和接力可提前切入。
   const shift = 3 + ecology.activeSec
 
   function cycle(periodSec: number, ...waves: WavePlan['waves']): WavePlan {
@@ -229,7 +229,7 @@ function wavePlan(
             wave(shift, flank, 'charger'),
           )
     case 'relay':
-      // 祭坛后的寻宝关已有 4 秒歇息，再延长周期就来不及刷满 20 只冲锋怪。
+      // 祭坛后的寻宝关已有 4 秒歇息，保留原周期，让第 20 只冲锋怪在限时前留足出场时间。
       return primary === 'treasure'
         ? cycle(
             12,

@@ -3,10 +3,12 @@
   inset: 0;
   background: #1b322c85;
   display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
   backdrop-filter: blur(5px);
   z-index: 5;
-  padding: max(env(safe-area-inset-top), 2vh) 0 max(env(safe-area-inset-bottom), 2vh);
+  padding: max(env(safe-area-inset-top), 2dvh) max(env(safe-area-inset-right), 8px)
+    max(env(safe-area-inset-bottom), 2dvh) max(env(safe-area-inset-left), 8px);
 }
 #tip {
   pointer-events: none;
@@ -31,6 +33,7 @@
 .panel {
   --brown: #8c4e28;
   width: min(92vw, 640px);
+  max-width: 100%;
   max-height: min(92dvh, 100%);
   background: #fff8da;
   border: 4px solid var(--brown);
@@ -47,7 +50,10 @@
   font-size: clamp(14px, 2vh, 18px);
 }
 .panel header {
-  padding: 0.78em 3.2em;
+  padding: 0.78em max(54px, 3.2em);
+  display: grid;
+  place-items: center;
+  min-height: 54px;
   position: relative;
   background: linear-gradient(#fff7cf, #ffe19e);
   border-bottom: 2px solid #edc47f;
@@ -70,15 +76,17 @@ h3 {
   top: 50%;
   transform: translateY(-50%);
   font-size: 0.94em;
-  width: max(38px, 2.34em);
-  height: max(38px, 2.34em);
+  width: max(44px, 2.34em);
+  height: max(44px, 2.34em);
 }
 .close .icon {
   width: 1.25em;
 }
 .inside {
+  min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  overflow-wrap: anywhere;
   padding: 1.3em;
   scrollbar-width: thin;
   scrollbar-color: #eac389 transparent;
@@ -102,7 +110,8 @@ h3 {
   align-items: center;
   justify-content: center;
   gap: 0.25em;
-  min-height: 2.6em;
+  min-height: max(44px, 2.6em);
+  max-width: 100%;
   padding: 0.5em 1.1em;
   white-space: nowrap;
   background: linear-gradient(#fffefa, #ffedbe);
@@ -163,17 +172,41 @@ h3 {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 1em;
-  padding: 0.6em 0.84em;
+  margin-bottom: 0.75em;
+  padding: 0.2em 0.84em;
   border-radius: 16px;
   background: #ffebbb;
 }
 input {
   accent-color: #51bc4a;
+  min-height: 44px;
+  margin: 0;
+}
+input[type='range'] {
+  max-width: 62%;
 }
 input[type='checkbox'] {
-  width: 22px;
-  height: 22px;
+  appearance: none;
+  width: 44px;
+  display: grid;
+  place-items: center;
+}
+input[type='checkbox']::before {
+  content: '';
+  width: 24px;
+  height: 24px;
+  border: 2px solid #be8348;
+  border-radius: 8px;
+  background: #fffefa;
+}
+input[type='checkbox']:checked::before {
+  content: '✓';
+  text-align: center;
+  line-height: 24px;
+  font-size: 18px;
+  background: #51bc4a;
+  border-color: #378e35;
+  color: white;
 }
 .meter {
   height: 1.3em;
@@ -197,7 +230,7 @@ input[type='checkbox'] {
   display: grid;
   place-items: center;
   color: white;
-  font-size: 0.8em;
+  font-size: max(10px, 0.8em);
   text-shadow:
     0 1px 2px #432812,
     0 -1px 2px #432812;
@@ -205,7 +238,7 @@ input[type='checkbox'] {
 }
 .choices {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1em;
   margin: 0.8em 0;
 }
@@ -277,6 +310,7 @@ kbd {
   --dark: #8b4bcf;
 }
 .learned {
+  flex: none;
   position: relative;
   display: inline-block;
   font-size: 0.9em;
@@ -340,12 +374,6 @@ kbd {
     opacity: 0;
   }
 }
-#instruction {
-  font-size: 0.86em;
-  color: #fffbc5;
-  letter-spacing: 0.025em;
-  text-shadow: 0 2px #247260;
-}
 #instruction:not(:empty):before {
   content: '➜  ';
 }
@@ -380,7 +408,8 @@ kbd {
   font-size: 1.38em;
 }
 .loot {
-  gap: 2em;
+  gap: 0.5em 1.25em;
+  flex-wrap: wrap;
   font-size: 1.17em;
   animation: open 0.47s 0.14s backwards;
 }
@@ -400,6 +429,7 @@ kbd {
   }
 }
 .battle {
+  container-type: inline-size;
   font-size: clamp(14px, min(1.6vw, 2.25dvh), 23px);
   background: radial-gradient(ellipse at top, #6ccacb, #228d80);
   display: flex;
@@ -431,18 +461,33 @@ kbd {
 .banner {
   position: absolute;
   top: 8px;
-  left: 50%;
-  transform: translateX(-50%);
+  /* Renderer sets the right inset from the actual minimap dimensions. */
+  --hint-start: clamp(8px, 100% - 480px, var(--map-space));
+  left: var(--hint-start);
+  right: var(--map-space);
+  width: fit-content;
+  max-width: calc(100% - var(--map-space) - var(--hint-start));
+  margin-inline: auto;
   pointer-events: none;
-  z-index: 4;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  max-width: calc(100% - 24px);
+  gap: 2px;
+  background: rgb(20 45 38 / 82%);
+  color: #fff6bd;
+  text-shadow: 0 1px 2px #10261f;
+  border: 1px solid #ffffff55;
+  box-shadow: 0 2px 4px #193c2633;
+  border-radius: 1.4em;
+  padding: 0.42em 0.85em;
+  font-size: clamp(12px, 0.94em, 18px);
+  line-height: 1.4;
   text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
 }
-.banner:empty {
+.banner:not(:has(> :not(:empty))),
+.banner > :empty {
   display: none;
 }
 #board {
@@ -463,7 +508,7 @@ kbd {
 }
 .hud {
   display: grid;
-  grid-template-columns: auto auto 1fr auto auto auto auto;
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto auto;
   gap: 0.4em 0.55em;
 }
 .battleStats,
@@ -481,8 +526,6 @@ kbd {
   color: #683a1f;
   font-size: 0.86em;
   flex: none;
-  min-width: 40px;
-  min-height: 40px;
 }
 .hud .icon,
 .size .mascot {
@@ -508,6 +551,10 @@ kbd {
   width: 1.46em;
 }
 #goal {
+  min-width: 0;
+  line-height: 1.35;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
   grid-column: 3;
   grid-row: 1;
   color: #fff7ab;
@@ -525,6 +572,7 @@ kbd {
   font-size: 0.93em;
 }
 .help {
+  flex: 1;
   min-width: 0;
 }
 .controls {
@@ -536,16 +584,12 @@ kbd {
   overflow-x: auto;
   touch-action: pan-x;
   max-width: 100%;
-  font-size: 0.82em;
+  font-size: max(12px, 0.82em);
   padding: 0.26em;
   scrollbar-width: none;
 }
 #skills:empty {
   display: none;
-}
-#notice {
-  font-size: 0.82em;
-  text-shadow: 0 2px #23736b;
 }
 .boost {
   display: flex;
@@ -613,7 +657,7 @@ kbd {
     line-height: 1.4;
   }
   #progress {
-    width: min(41%, 12em);
+    width: min(35%, 12em);
   }
 }
 @media (max-width: 1100px), (max-height: 520px) {
@@ -630,12 +674,16 @@ kbd {
     font-size: 14px;
   }
   .panel header {
-    padding: 0.64em 3em;
+    padding-block: 0.54em;
   }
   .inside {
     padding: 1em 0.8em 1.4em;
   }
+  .upgrade .inside {
+    padding-block: 0.6em 1em;
+  }
   .choices {
+    margin: 0.5em 0 0;
     display: flex;
     flex-direction: column;
     gap: 0.8em;
@@ -643,7 +691,7 @@ kbd {
   .choice {
     flex-direction: row;
     text-align: left;
-    padding: 0.8em;
+    padding: 0.62em;
     width: 100%;
   }
   .choice .emblem {
@@ -689,7 +737,7 @@ kbd {
     padding: 0.23em 0.36em;
   }
   #goal {
-    font-size: 0.9em;
+    font-size: max(12px, 0.9em);
   }
   .controls {
     min-height: 4.3em;
@@ -699,36 +747,55 @@ kbd {
 @media (max-height: 520px) and (orientation: landscape) {
   .battle {
     font-size: 12px;
+    gap: 5px;
+    padding: max(4px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right))
+      max(4px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
   }
   .playfield,
   .controls,
   .hud {
     width: min(100%, 177dvh);
   }
-  .hud {
-    display: grid;
-    gap: 0.3em;
+  /* Notches can leave less space than the landscape viewport suggests. */
+  @container (min-width: 520px) {
+    .hud {
+      display: grid;
+      gap: 0.35em;
+      padding: 0;
+    }
+    .battleStats,
+    .battleMission {
+      display: contents;
+    }
+    #progress {
+      width: 9em;
+    }
   }
-  .battleStats,
-  .battleMission {
-    display: contents;
-  }
-  #progress {
-    width: 9em;
+  #goal {
+    font-size: 12px;
+    padding-inline: 0.42em;
   }
   .points,
   .size,
   #time {
     padding-inline: 0.4em;
   }
+  .controls {
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+  .banner {
+    padding-block: 0.25em;
+  }
   .panel {
     font-size: 13px;
+    border-radius: 22px;
+  }
+  .panel header {
+    padding-block: 0.42em;
   }
   .inside {
-    padding-top: 0.7em;
-  }
-  .choice .emblem {
-    font-size: 1.25em;
+    padding: 0.7em 0.9em 1em;
   }
   .stats {
     padding: 0.3em;
@@ -740,6 +807,50 @@ kbd {
     gap: 0.5em;
   }
 }
+@media (min-width: 540px) and (max-height: 520px) and (orientation: landscape) {
+  .choices {
+    display: grid;
+    gap: 0.65em;
+    margin: 0.5em 0 0;
+  }
+  .choice {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-content: start;
+    text-align: left;
+    padding: 0.62em;
+    gap: 0.25em 0.6em;
+  }
+  .choice > div {
+    display: contents;
+  }
+  .choice p,
+  .choice strong {
+    grid-column: 1 / -1;
+  }
+  .choice h3 {
+    margin: 0;
+  }
+  .choice p {
+    line-height: 1.4;
+    font-size: 12px;
+  }
+  .choice .emblem {
+    grid-row: 1 / 3;
+    font-size: 1.25em;
+  }
+  kbd {
+    display: none;
+  }
+}
+@container (width < 350px) {
+  #hp:has(.icon:nth-child(3)) .icon:not(:first-child) {
+    display: none;
+  }
+  #hp:has(.icon:nth-child(3))::after {
+    content: '×' attr(data-hp);
+  }
+}
 .saveNotice {
   background: #ffdfc2;
   color: #832b18;
@@ -747,44 +858,3 @@ kbd {
   text-align: center;
   font-size: 0.9em;
 }
-
-@media (max-width: 539px) and (orientation: landscape) {
-  .hud {
-    display: flex;
-  }
-  .battleStats,
-  .battleMission {
-    display: flex;
-  }
-}
-@media (max-height: 440px) and (orientation: landscape) {
-  .battle {
-    gap: 2px;
-    padding: 4px 6px env(safe-area-inset-bottom, 4px);
-  }
-  .controls {
-    min-height: 44px;
-    padding: 2px 4px;
-  }
-  #notice {
-    position: fixed;
-    top: max(54px, env(safe-area-inset-top, 8px));
-    left: 50%;
-    transform: translateX(-50%);
-    pointer-events: none;
-    background: rgba(20, 32, 26, 0.72);
-    color: #fff6d6;
-    padding: 4px 12px;
-    border-radius: 999px;
-    z-index: 4;
-  }
-}
-@media (pointer: coarse) {
-  .hud button,
-  .boost,
-  .choice {
-    min-width: 44px;
-    min-height: 44px;
-  }
-}
-

@@ -7,7 +7,7 @@
 }
 .tiers {
   display: grid;
-  grid-template-columns: 3em 1fr 1fr;
+  grid-template-columns: 3em repeat(2, minmax(0, 1fr));
   gap: 0.7em;
   text-align: center;
   align-items: center;
@@ -22,9 +22,6 @@
 }
 .emptyList > .icon {
   width: 5.7em;
-}
-.mini {
-  width: 7em;
 }
 .links {
   margin-top: 1em;
@@ -91,6 +88,7 @@
 }
 .entry > div:first-of-type {
   flex: 1;
+  min-width: 0;
 }
 .entry > .icon:first-child {
   width: 3em;
@@ -140,6 +138,9 @@
 .world p {
   font-size: 0.85em;
 }
+.world .round {
+  flex: none;
+}
 .world .round .icon {
   width: 1.24em;
 }
@@ -167,7 +168,7 @@
   padding: 0.78em 0.5em;
   gap: 0.34em;
   text-align: center;
-  overflow: hidden;
+  min-width: 0;
 }
 .collectible .row {
   margin-top: auto;
@@ -228,6 +229,10 @@
 }
 .preview {
   width: 12em;
+  max-width: 100%;
+}
+.preview.mini {
+  width: 7em;
 }
 .fitting .row {
   justify-content: flex-start;
@@ -238,13 +243,15 @@
   border: 2px solid #c28d4a;
   border-radius: 1em;
   padding: 0.45em;
-  width: 10em;
+  width: 12em;
+  max-width: 100%;
+  font-size: 16px;
   background: white;
 }
 @media (max-width: 650px) {
   .grid {
     gap: 0.72em;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .tabs .btn {
     padding-inline: 0.68em;
@@ -289,6 +296,24 @@
 }
 .task small {
   color: #90520f;
+}
+@media (max-width: 480px) {
+  /* Let the objective use the full line below the level number, title and stars. */
+  .entry:has(.stars) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 0.35em 0.54em;
+  }
+  .entry:has(.stars) > div:first-of-type {
+    display: contents;
+  }
+  .entry .stars {
+    grid-area: 1 / 3;
+  }
+  .entry:has(.stars) p {
+    grid-column: 1 / -1;
+    line-height: 1.5;
+  }
 }
 @media (max-width: 420px) {
   .task {

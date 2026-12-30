@@ -9,6 +9,8 @@
   font-weight: 900;
   color: #58351f;
   background: #80d9f7;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   user-select: none;
   -webkit-user-select: none;
   --u: min(1vh, 1.45vw);
@@ -32,6 +34,8 @@ input {
   color: inherit;
 }
 button {
+  min-width: 44px;
+  min-height: 44px;
   cursor: pointer;
   padding: 0;
   border: none;
@@ -117,6 +121,7 @@ svg {
   align-items: center;
 }
 .wallet {
+  flex: none;
   margin-left: auto;
   gap: 1.9em;
 }
@@ -138,6 +143,9 @@ svg {
   margin-left: 0.2em;
   gap: 0.46em;
 }
+.profile > div:last-child {
+  min-width: 0;
+}
 .profile strong {
   display: block;
   font-size: 0.91em;
@@ -148,6 +156,7 @@ svg {
   white-space: nowrap;
 }
 .avatar {
+  flex: none;
   position: relative;
   justify-content: center;
   width: 3.68em;
@@ -182,6 +191,7 @@ svg {
   border-radius: 1em;
   overflow: hidden;
   width: 6.2em;
+  max-width: 100%;
   height: 0.57em;
   padding: 0.09em;
   box-shadow: 0 0.05em #ffffff5c;
@@ -194,6 +204,7 @@ svg {
 }
 .currency {
   height: 2.06em;
+  white-space: nowrap;
   min-width: 5.6em;
   padding: 0 0.24em 0 0;
   gap: 0.34em;
@@ -235,8 +246,6 @@ svg {
 }
 .settings {
   flex: none;
-  min-width: 32px;
-  min-height: 32px;
 }
 .settings .icon {
   width: 1.8em;
@@ -272,6 +281,7 @@ svg {
   overflow: visible;
 }
 .hero {
+  right: 7%;
   transform: translateX(-10%);
   filter: drop-shadow(0 0.45vh 0.15vh #4e8f2145);
 }
@@ -636,37 +646,6 @@ svg {
     font-size: 2.36em;
   }
 }
-@media (max-height: 540px) and (min-aspect-ratio: 1/1) {
-  .topbar {
-    font-size: min(3.2dvh, 2.5vw);
-    top: 4%;
-  }
-  .title {
-    top: 5%;
-  }
-  .heroes {
-    top: 27%;
-  }
-  .shortcuts {
-    top: 24%;
-  }
-  .dock {
-    height: 14.8%;
-    bottom: 2.5%;
-  }
-  .dock .navitem {
-    font-size: 2.7dvh;
-  }
-  .actions {
-    top: 61.5%;
-  }
-  .mode {
-    font-size: 2.72em;
-  }
-  .start {
-    font-size: 4.7em;
-  }
-}
 @media (max-width: 449px) {
   .topbar {
     font-size: clamp(11px, 3.05vw, 13px);
@@ -759,42 +738,108 @@ svg {
     font-size: clamp(11px, 3.1vw, 17px);
   }
 }
-@media (max-height: 540px) and (orientation: landscape) {
+/* Keep the header and dock in flow. The space between them belongs to the artwork
+   and the two primary actions, including when browser chrome changes height. */
+@media (max-width: 600px), (max-height: 540px) {
+  .home {
+    display: grid;
+    grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+    padding: max(2.5dvh, env(safe-area-inset-top)) max(2.5vw, env(safe-area-inset-right))
+      max(3dvh, env(safe-area-inset-bottom)) max(2.5vw, env(safe-area-inset-left));
+  }
+  .topbar,
+  .dock,
+  .title,
+  .heroes,
+  .actions,
+  .shortcuts {
+    position: relative;
+    inset: auto;
+    transform: none;
+  }
+  .homeMain {
+    display: grid;
+    grid-template: minmax(0, 1fr) minmax(0, 1.8fr) auto / minmax(0, 1fr);
+    place-items: center;
+    gap: min(1.5dvh, 16px);
+    padding-block: 2dvh max(14px, 4dvh);
+  }
   .title {
-    top: 15%;
-    height: 14dvh;
-    left: 48%;
+    height: 100%;
+    width: 96%;
+    grid-area: 1 / 1;
   }
   .heroes {
-    height: 27%;
-    top: 29%;
+    grid-area: 2 / 1;
+    height: min(100%, 53vw);
+    width: auto;
+    margin-left: 12%;
   }
-  .actions {
-    top: 57%;
-    gap: 1.6dvh;
-  }
-  .mode {
-    font-size: max(12px, 3.25dvh);
-    min-height: 32px;
-  }
-  .start {
-    font-size: max(17px, 4.8dvh);
+  .shortcuts {
+    grid-area: 2 / 1;
+    justify-self: start;
+    gap: 1.4dvh;
   }
   .shortcuts .navitem {
-    font-size: max(10px, 2.8dvh);
+    font-size: clamp(11px, min(3.1vw, 1.95dvh), 16px);
+  }
+  .shortcuts .navitem svg {
+    width: 3.1em;
+    height: 3em;
+  }
+  .actions {
+    grid-area: 3 / 1;
+    font-size: min(1.95vw, 1.1dvh);
+    gap: 2dvh;
+  }
+  .dock {
+    justify-self: center;
+    width: 100%;
+    height: clamp(56px, min(20vw, 12dvh), 94px);
   }
   .dock .navitem {
-    font-size: max(10px, 2.8dvh);
+    font-size: clamp(11px, min(3.41vw, 2.17dvh), 16px);
   }
 }
-@media (pointer: coarse) {
-  .settings,
-  .wallet,
-  .profile,
-  .mode,
-  .navitem {
-    min-width: 44px;
-    min-height: 44px;
+@media (max-height: 540px) and (orientation: landscape) {
+  .topbar {
+    font-size: clamp(11px, 3.2dvh, 16px);
+    gap: 1em;
+  }
+  .homeMain {
+    grid-template: minmax(0, 1fr) auto / 16% minmax(0, 1fr) 46%;
+    padding-block: 1.5dvh 3.5dvh;
+    gap: 2dvh;
+  }
+  .shortcuts {
+    grid-area: 1 / 1 / 3;
+    justify-self: center;
+  }
+  .shortcuts .navitem,
+  .dock .navitem {
+    font-size: clamp(11px, 3dvh, 16px);
+  }
+  .heroes {
+    grid-area: 1 / 2 / 3;
+    margin: 0 6% 0 0;
+    width: min(76%, 50dvh);
+    height: auto;
+  }
+  .title {
+    grid-area: 1 / 3;
+    max-height: 22dvh;
+  }
+  .actions {
+    grid-area: 2 / 3;
+  }
+  .actions .mode {
+    font-size: clamp(12px, min(3.8dvh, 2.6vw), 17px);
+  }
+  .start {
+    font-size: clamp(19px, min(6dvh, 4.4vw), 26px);
+  }
+  .dock {
+    height: clamp(56px, 16dvh, 84px);
+    width: min(100%, 130dvh);
   }
 }
-

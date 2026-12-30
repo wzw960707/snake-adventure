@@ -2,6 +2,7 @@ import { confirmation, eventsView, leaderboardView, passView, shop } from './ope
 import { rollover, unlockPass, claimEvent, claimPass } from '../systems/SeasonManager'
 import { spend } from '../systems/EconomyManager'
 import { AudioManager } from '../systems/AudioManager'
+import { packForStage } from '../data/chapters'
 import { utcDay } from '../data/worlds'
 import { collectionCount, collections } from '../systems/AchievementManager'
 import { claim, rewardTab } from '../systems/QuestManager'
@@ -529,7 +530,7 @@ export class UIManager {
       case 'mode': {
         const mode = param as Mode
         if (playerLevel(p) < required(mode)) break
-        if (mode === 'adventure') this.hub('stages', Math.floor(p.stage / 4))
+        if (mode === 'adventure') this.hub('stages', packForStage(p.stage) - 1)
         else {
           p.mode = mode
           this.persist()

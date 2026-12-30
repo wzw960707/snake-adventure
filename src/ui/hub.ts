@@ -82,8 +82,7 @@ export function modePicker(p: Profile) {
 }
 export function stages(p: Profile, world: number) {
   const packId = (Math.max(0, Math.min(5, world)) + 1) as PackId
-  const entries = listPackLevels(packId)
-  const cards = entries
+  const cards = listPackLevels(packId)
     .map(({ level, stage, day, slot, data }) => {
       const locked = !!stage && !p.stars[stage - 1]
       const rt = runtimeLevel(stage)
@@ -97,9 +96,9 @@ export function stages(p: Profile, world: number) {
     })
     .join('')
   return dialog(
-    '冒险地图 · 全年 365 天 730 关',
-    `<div class="world" style="--world:${worlds[world][3]}">${btn('world:' + ((world + 5) % 6), icon('back'), 'round')}<div><h3>第 ${packId} 章 · ${worlds[world][0]}（${entries[0].level}–${entries[entries.length - 1].level} 关）</h3><p>${worlds[world][2]}</p></div>${btn('world:' + ((world + 1) % 6), icon('chev'), 'round')}</div>
- <div class="list">${cards}</div><p class="hint">每天 2 关共 730 关 · 8 分钟内过关得一星，剩余至少两心加一星，5 分钟内无伤再加一星。</p>`,
+    '冒险地图',
+    `<div class="world" style="--world:${worlds[world][3]}">${btn('world:' + ((world + 5) % 6), icon('back'), 'round')}<div><h3>${world + 1} · ${worlds[world][0]}</h3><p>${worlds[world][2]}</p></div>${btn('world:' + ((world + 1) % 6), icon('chev'), 'round')}</div>
+ <div class="list">${cards}</div><p class="hint">8 分钟内过关得一星，剩余至少两心加一星，5 分钟内无伤再加一星。</p>`,
     '',
     'modes',
   )
@@ -204,7 +203,7 @@ export function book(p: Profile, tab: number) {
                ? skills[i][4]
                : tab === 4
                  ? worlds[i][2]
-                 : worlds[i][0] + ' · 第 4 关'
+                 : worlds[i][0]
      const link = tab === 3 ? synergies.find(([a, b]) => [a, b].includes(skills[i][0])) : null
      return `<div class="card collectible"><div class="portrait ${seen ? '' : 'unknown'}">${symbol}</div><h3>${name}</h3><small>${seen ? '已收集' : '未发现'}</small><p>${details}</p>${link ? `<p>羁绊 · ${link[2]}</p>` : ''}</div>`
    })

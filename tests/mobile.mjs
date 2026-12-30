@@ -35,38 +35,107 @@ const shot = async (name) => {
   await p.screenshot({ path: 'test-results/mobile-' + name + '.png' })
 }
 const save = () => p.evaluate(() => JSON.parse(localStorage.getItem('sprout.adventure')))
+const phones = [
+  [320, 568],
+  [430, 932],
+  [568, 320],
+  [640, 360],
+  [844, 390],
+  [390, 844],
+]
 const check = async (label) => {
   const issues = await p.evaluate(() => {
-    const items = [
-      ...document.querySelectorAll(
-        '#overlay:not(:empty) .inside,#overlay button,body:not(:has(.panel)) .topbar,body:not(:has(.panel)) .home button, .hud,.controls, .battle',
-      ),
-    ]
-    return items
-      .filter(
-        (n) =>
-          n.scrollWidth > n.clientWidth + 4 ||
-          n.getBoundingClientRect().x < -4 ||
-          n.getBoundingClientRect().right > innerWidth + 4,
-      )
-      .map((n) => [n.className, n.getAttribute('data-action'), n.scrollWidth - n.clientWidth])
+    const panel = document.querySelector('.panel')
+    const root = panel || document.querySelector('#app')
+    const problems = []
+    for (const n of root.querySelectorAll(
+      'button,input,.inside,.grid,.card,.tabs,.row,.topbar,.hud,.controls,.battle,.banner,#progress,.meter',
+    )) {
+      const r = n.getBoundingClientRect()
+      if (!n.getClientRects().length) continue
+      const id = n.dataset.action || n.id || n.className || n.tagName
+      if (r.left < -1 || r.right > innerWidth + 1 || n.scrollWidth > n.clientWidth + 1)
+        problems.push(['overflow', id, r.left, r.right, n.scrollWidth - n.clientWidth])
+      if (n.matches('button,input') && (r.width < 44 || r.height < 44))
+        problems.push(['target', id, r.width, r.height])
+      if (!n.closest('.inside') && (r.top < -1 || r.bottom > innerHeight + 1))
+        problems.push(['clipped', id, r.top, r.bottom])
+    }
+    if (panel) {
+      const inside = panel.querySelector('.inside')
+      const end = inside.scrollHeight - inside.clientHeight
+      if (end > 1) {
+        const before = inside.scrollTop
+        inside.scrollTop = end
+        if (!/auto|scroll/.test(getComputedStyle(inside).overflowY) || inside.scrollTop < end - 1)
+          problems.push(['unreachable end', inside.scrollTop, end])
+        inside.scrollTop = before
+      }
+    }
+    return problems
   })
-  if (issues.length) errors.push([label, issues.slice(0, 6)])
+  if (issues.length) errors.push([label, p.viewportSize(), issues.slice(0, 6)])
+}
+const checkPhones = async (label) => {
+  for (const [width, height] of phones) {
+    await p.setViewportSize({ width, height })
+    await check(label)
+  }
+}
+// Rotate behind the pause panel to keep the initial forest and guide stable.
+const checkBoard = async () => {
+  for (const [width, height] of phones) {
+    await p.setViewportSize({ width, height })
+    await p.waitForFunction(() => {
+      const c = document.querySelector('#board')
+      return c.width === c.clientWidth * 2 && c.height === c.clientHeight * 2
+    })
+    const metrics = await p.evaluate(() => {
+      const board = document.querySelector('#board')
+      const field = board.getBoundingClientRect()
+      const banner = document.querySelector('.banner')
+      const hint = banner.getBoundingClientRect()
+      const space = parseFloat(getComputedStyle(banner).getPropertyValue('--map-space'))
+      const { width: w, height: h } = board
+      const ctx = board.getContext('2d')
+      const pixels = ctx.getImageData(0, 0, w, h).data
+      // Sample both ends of the longer axis. A missing frame or repeated red
+      // pulse on unpainted pixels cannot pass the forest colour check.
+      let green = 0
+      for (let j = 1; j <= 20; j++) {
+        for (const side of [0.01, 0.99]) {
+          const pos = j / 21
+          const x = Math.floor(w * (h > w ? pos : side))
+          const y = Math.floor(h * (h > w ? side : pos))
+          const i = 4 * (y * w + x)
+          if (pixels[i + 1] > pixels[i] && pixels[i + 1] > pixels[i + 2]) green++
+        }
+      }
+      return {
+        green,
+        height: field.height,
+        mapSpace: space,
+        clear: hint.width > 0 && hint.left >= field.left && hint.right <= field.right - space + 1,
+        background: getComputedStyle(banner).backgroundColor,
+      }
+    })
+    assert.ok(metrics.green >= 30, JSON.stringify({ width, height, metrics }))
+    assert.ok(metrics.height >= height * 0.6, 'board squeezed at ' + width)
+    assert.ok(metrics.mapSpace >= 70 && metrics.mapSpace <= 112 && metrics.clear, 'minimap at ' + width)
+    assert.notEqual(metrics.background, 'rgba(0, 0, 0, 0)')
+  }
 }
 try {
   await p.goto(url)
   await p.evaluate(() => document.fonts.ready)
   await shot('home')
   for (const [width, height] of [
-    [320, 568],
     [360, 740],
     [375, 812],
     [393, 852],
-    [640, 360],
-    [844, 390],
     [768, 1024],
     [1280, 800],
-    [390, 844],
+    ...phones,
   ]) {
     await p.setViewportSize({ width, height })
     await check(width)
@@ -86,7 +155,7 @@ try {
   assert.equal(await btn('event:0').isDisabled(), true)
   await tap('close')
   await tap('characters')
-  await check('characters')
+  await checkPhones('characters')
   await shot('characters')
   await tap('buy:skin:1')
   await tap('cancel')
@@ -115,20 +184,23 @@ try {
     ['profile', 0],
   ]) {
     await tap(id)
-    await check(id)
+    await checkPhones(id)
     for (let i = 0; i < n; i++) {
       await tap('tab:' + i)
-      await check(id + i)
+      await checkPhones(id + i)
     }
     assert.equal(await p.locator('[role=dialog]').count(), 1)
     await tap('close')
   }
   await tap('modes')
+  await checkPhones('modes')
   await tap('mode:adventure')
-  await check('stages')
+  await checkPhones('stages')
   await shot('levels')
   await tap('world:1')
-  assert.equal(await btn('stage:4').isDisabled(), true)
+  // The second chapter starts at level 123 (zero-based stage 122).
+  assert.equal(await btn('stage:122').isDisabled(), true)
+  await checkPhones('chapter 2')
   await tap('world:0')
   await tap('stage:0')
   await tap('start')
@@ -151,6 +223,8 @@ try {
   assert.ok(await p.locator('.boost i').evaluate((n) => parseFloat(n.style.width) < 100))
   await touch('touchEnd', [])
   await tap('pause')
+  await checkBoard()
+  await checkPhones('pause')
   await tap('settings')
   await p.locator('[data-setting="mute"]').check()
   await tap('close')
@@ -160,11 +234,18 @@ try {
   await check('landscape')
   await tap('pause')
   await tap('quit')
-  await check('result')
+  await checkPhones('result')
   await tap('home')
   await p.reload()
   assert.equal((await save()).settings.mute, true)
   assert.equal((await save()).outfit.hat, 1)
+  await tap('start')
+  await p.waitForSelector('.choice', { timeout: 8000 })
+  assert.equal(await p.locator('.choice').count(), 3)
+  await checkPhones('skill cards')
+  await p.waitForTimeout(360)
+  await tap('pick:0')
+  await p.waitForSelector('#skills .learned')
   console.log('verified mobile flows, errors', JSON.stringify(errors))
   assert.deepEqual(errors, [])
 } finally {

@@ -34,7 +34,7 @@ export function battle() {
  <div class="battleMission"><div class="mission" id="goal"></div><div id="progress"></div></div>
  </div>
  <div class="playfield"><canvas id="board" aria-label="对局地图，使用方向键或拖动转向"></canvas>
- <div class="banner" aria-live="polite"><span id="notice"></span><div id="instruction"></div></div></div>
+ <div class="banner" role="status" aria-atomic="true"><span id="notice"></span><div id="instruction"></div></div></div>
  <footer class="controls"><div class="help"><div id="skills"></div></div>
  <button class="boost" data-action="boost">${icon('bolt')}冲刺<i></i></button></footer>
  <div id="stick"><i></i></div></div>`

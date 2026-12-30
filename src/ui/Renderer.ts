@@ -64,14 +64,16 @@ function label(c: Context, text: string, x: number, y: number, color = '#fff', s
   c.fillStyle = color
   c.fillText(text, x, y)
 }
+// Two ground tiles, their detail colour and the shaded land outside the wall.
 const palette = [
-  ['#bceb83', '#b6e57e', '#96d268'],
-  ['#ceefff', '#c2eaff', '#95d7f5'],
-  ['#fbc295', '#ffcb9d', '#f0aa7e'],
-  ['#827bc4', '#887fce', '#a69ae5'],
-  ['#ffedb1', '#ffe6a7', '#ecce85'],
-  ['#a8d7db', '#b0dfe0', '#89beca'],
+  ['#bceb83', '#b6e57e', '#96d268', '#44845b'],
+  ['#ceefff', '#c2eaff', '#95d7f5', '#5088aa'],
+  ['#fbc295', '#ffcb9d', '#f0aa7e', '#aa604e'],
+  ['#827bc4', '#887fce', '#a69ae5', '#393463'],
+  ['#ffedb1', '#ffe6a7', '#ecce85', '#ad8047'],
+  ['#a8d7db', '#b0dfe0', '#89beca', '#3c707a'],
 ]
+const mapInset = 8
 function terrain(world: number) {
   const surface = document.createElement('canvas')
   surface.width = W
@@ -139,13 +141,14 @@ function terrain(world: number) {
 const available = (img: HTMLImageElement) => img.complete && img.naturalWidth > 0
 export class Renderer {
   private field: HTMLCanvasElement
+  private world: number
+  private surround: CanvasPattern
+  private mapWidth = 0
   private food = foods.map((_, i) => sprite(foodArt(i)))
   private rivals: HTMLImageElement[] = []
   private head: HTMLImageElement
   private eating: HTMLImageElement
   private hurt: HTMLImageElement
-  private backgroundWidth = 0
-  private backgroundHeight = 0
   private effectColors = ['', '#ffe36a', '#7afcff', '#ff83de']
   private buddy: HTMLImageElement
   private pen: Context
@@ -161,7 +164,9 @@ export class Renderer {
     public p: Profile,
   ) {
     this.pen = canvas.getContext('2d', { alpha: false })!
-    this.field = terrain(g.levels.world)
+    this.world = g.levels.world
+    this.field = terrain(this.world)
+    this.surround = this.pen.createPattern(this.field, 'repeat')!
     if (g.arena) this.rivals = styles.map((_, i) => sprite(mascot({ ...plain, skin: i + 1 }, true)))
     const face = mascot(p.outfit, true)
     this.head = sprite(face)
@@ -175,19 +180,20 @@ export class Renderer {
     this.resize()
   }
   resize = () => {
-    this.w = this.canvas.clientWidth
-    this.h = this.canvas.clientHeight
-    if (!this.w || !this.h) return
-    this.ratio = this.p.settings.low ? 1 : Math.min(2, devicePixelRatio)
-    if (this.w * this.ratio === this.backgroundWidth && this.h * this.ratio === this.backgroundHeight)
-      return
-    this.backgroundWidth = this.w * this.ratio
-    this.backgroundHeight = this.h * this.ratio
-    this.canvas.width = this.backgroundWidth
-    this.canvas.height = this.backgroundHeight
-    const coverScale = Math.max(this.h / H, this.w / W)
-    const minFovScale = Math.min(this.w / 680, this.h / 520)
-    this.scale = Math.max(Math.min(coverScale, minFovScale), Math.min(this.w / W, this.h / H))
+    const w = this.canvas.clientWidth,
+      h = this.canvas.clientHeight,
+      ratio = this.p.settings.low ? 1 : Math.min(2, devicePixelRatio)
+    if (!w || !h || (w === this.w && h === this.h && ratio === this.ratio)) return
+    this.w = w
+    this.h = h
+    this.ratio = ratio
+    this.canvas.width = Math.round(w * ratio)
+    this.canvas.height = Math.round(h * ratio)
+    // Limit zoom on tall phones and short landscape boards, even if a wall comes into view.
+    this.scale = Math.min(Math.max(h / H, w / W), w / 640, h / 440)
+    this.mapWidth = w >= 260 && h >= 160 ? clamp(Math.round(Math.min(w * 0.2, h * 0.29)), 58, 96) : 0
+    const reserve = this.mapWidth ? this.mapWidth + 2 * mapInset : mapInset
+    this.canvas.parentElement?.style.setProperty('--map-space', reserve + 'px')
   }
   aim(x: number, y: number) {
     const b = this.canvas.getBoundingClientRect(),
@@ -291,19 +297,32 @@ export class Renderer {
       s = g.snake,
       t = g.time,
       k = this.scale
-    const w = Math.min(W, this.w / k),
-      h = Math.min(H, this.h / k)
+    const w = this.w / k,
+      h = this.h / k
+    if (g.levels.world !== this.world) {
+      this.world = g.levels.world
+      this.field = terrain(this.world)
+      this.surround = c.createPattern(this.field, 'repeat')!
+    }
     const shake = !this.p.settings.low && s.hurt > 0 ? Math.sin(t * 62) * 5 * Math.min(1, s.hurt * 2) : 0
-    this.ox = clamp(s.x - w / 2, 0, Math.max(0, W - w))
-    this.oy = clamp(s.y - h / 2, 0, Math.max(0, H - h))
-    c.setTransform(
-      k * this.ratio,
-      0,
-      0,
-      k * this.ratio,
-      -(this.ox + shake) * k * this.ratio,
-      -(this.oy - shake * 0.7) * k * this.ratio,
-    )
+    // Keep the full viewport (including negative origins) for aiming and visibility tests.
+    this.ox = (w > W ? (W - w) / 2 : clamp(s.x - w / 2, 0, W - w)) + shake
+    this.oy = (h > H ? (H - h) / 2 : clamp(s.y - h / 2, 0, H - h)) - shake * 0.7
+    const outside = w > W || h > H || shake !== 0
+    if (outside) {
+      // Clear in backing pixels so damage flashes never accumulate outside the play area.
+      c.setTransform(1, 0, 0, 1, 0, 0)
+      c.fillStyle = palette[this.world][3]
+      c.fillRect(0, 0, this.canvas.width, this.canvas.height)
+    }
+    const zoom = k * this.ratio
+    c.setTransform(zoom, 0, 0, zoom, -this.ox * zoom, -this.oy * zoom)
+    if (outside) {
+      c.fillStyle = this.surround
+      c.globalAlpha = 0.4
+      c.fillRect(this.ox, this.oy, w, h)
+      c.globalAlpha = 1
+    }
     c.drawImage(this.field, 0, 0)
     const map = g.map,
       m = map.border
@@ -502,6 +521,7 @@ export class Renderer {
         }
       }
     }
+    c.globalAlpha = 1
     // Off-screen threat arrows for charging enemies and boss
     for (const e of g.enemies.list) {
       if ((e.kind === 2 || e.kind === 3) && (e.x < this.ox || e.y < this.oy || e.x > this.ox + w || e.y > this.oy + h)) {
@@ -534,11 +554,11 @@ export class Renderer {
       c.fillStyle = grad
       c.fillRect(0, 0, this.w, this.h)
     }
-    if (this.w >= 300 && this.h >= 220) {
-      const mw = this.w < 480 ? 78 : 96
+    if (this.mapWidth) {
+      const mw = this.mapWidth
       const mh = Math.round((mw * H) / W)
-      const mx = this.w - mw - 10
-      const my = 10
+      const mx = this.w - mw - mapInset
+      const my = mapInset
       c.save()
       c.globalAlpha = 0.78
       c.fillStyle = 'rgba(20, 32, 26, 0.56)'

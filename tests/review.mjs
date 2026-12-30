@@ -42,6 +42,7 @@ const sizes = [
   [375, 667],
   [390, 844],
   [430, 740],
+  [430, 932],
   [500, 500],
   [540, 520],
   [540, 300],
@@ -89,10 +90,15 @@ const inspect = async (p, selectors) =>
       x[0] < y[0] + y[2] && y[0] < x[0] + x[2] && x[1] < y[1] + y[3] && y[1] < x[1] + x[3]
     for (const [a, b] of [
       ['.start', '.dock'],
+      ['.mode', '.start'],
+      ['.hero', '.friend'],
+      ['.shortcuts', '.hero'],
       ['.profile', '.wallet'],
       ['#goal', '#progress'],
       ['#time', '[data-action=pause]'],
+      ['.hud', '#board'],
       ['#board', '.controls'],
+      ['.help', '.boost'],
     ]) {
       if (bounds[a] && bounds[b] && overlap(bounds[a], bounds[b])) issues.push(['overlap', a, b])
     }
@@ -179,8 +185,8 @@ try {
     name: '小蛇冒险世界很精彩呀',
     coins: 99999,
     gems: 15999,
-    stage: 23,
-    stars: Array(24).fill(3),
+    stage: 729,
+    stars: Array(730).fill(3),
     xp: 196000,
   })
   await p.evaluate(([k, s]) => localStorage.setItem(k, JSON.stringify(s)), [key, state])
@@ -195,6 +201,9 @@ try {
       '.wallet',
       '.settings',
       '.mode',
+      '.shortcuts',
+      '.hero',
+      '.friend',
       '.start',
       '.dock',
     ])
@@ -225,7 +234,11 @@ try {
     document.querySelector('#hp').dataset.hp = '6'
     document.querySelector('#hp').innerHTML = document.querySelector('#hp .icon').outerHTML.repeat(6)
     document.querySelector('#time').textContent = '30:18'
-    document.querySelector('#goal').textContent = '6-4 击败齿轮暴君 0/1'
+    document.querySelector('#goal').textContent = 'D365·2 召唤齿轮暴君 击败 10/10 或 80秒'
+    document.querySelector('#notice').textContent = '目标完成 · 接下来穿越星门并开启 3 个宝箱'
+    document.querySelector('#instruction').textContent = ''
+    document.querySelector('#skills').innerHTML =
+      '<span class="learned"><span class="emblem type0">★</span><small>3</small></span>'.repeat(32)
     document.querySelector('#progress').firstChild.nodeValue = 'Lv.98'
     document.querySelector('#progress span').textContent = '245 / 246'
   })
@@ -244,6 +257,8 @@ try {
       '[data-action=pause]',
       '#board',
       '.controls',
+      '.help',
+      '.banner',
       '.boost',
     ])
     if ([320, 390, 568, 844, 960].includes(width)) await shot(p, 'long-' + width)

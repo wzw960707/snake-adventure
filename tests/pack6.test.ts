@@ -1,16 +1,11 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { pack6 } from '../src/data/chapters/pack6'
-import {
-  adventureSlot,
-  CHAPTERS,
-  type AdventureLevel,
-  type LevelNumber,
-} from '../src/data/chapters/types'
+import { adventureSlot, CHAPTERS, type LevelNumber } from '../src/data/chapters/types'
 
-type Level = AdventureLevel<6>
 const numbers = Object.keys(pack6).map(Number) as LevelNumber<6>[]
 const levels = numbers.map((n) => pack6[n])
+type Level = (typeof levels)[number]
 const bosses = [
   [626, '电弧执政官', 'outerRing', 170, 26],
   [646, '黑曜时钟神', 'sideBays', 180, 25],
