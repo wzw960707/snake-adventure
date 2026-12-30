@@ -1,4 +1,7 @@
-export type Reward = { kind: 'coins' | 'gems' | 'pet' | 'skin' | 'trail' | 'face'; amount: number }
+export type Reward = {
+  kind: 'coins' | 'gems' | 'pet' | 'skin' | 'color' | 'hat' | 'tail' | 'trail' | 'face'
+  amount: number
+}
 export interface EventConfig {
   name: string
   months: number[]
@@ -22,7 +25,7 @@ export const events: EventConfig[] = [
     metric: 'kills',
     label: '击败怪物',
     target: 60,
-    reward: { kind: 'pet', amount: 11 },
+    reward: { kind: 'pet', amount: 6 },
   },
   {
     name: '夏日海岛节',
@@ -30,7 +33,7 @@ export const events: EventConfig[] = [
     metric: 'links',
     label: '激活羁绊',
     target: 4,
-    reward: { kind: 'pet', amount: 11 },
+    reward: { kind: 'skin', amount: 15 },
   },
   {
     name: '南瓜糖果节',
@@ -38,7 +41,7 @@ export const events: EventConfig[] = [
     metric: 'picks',
     label: '学习技能',
     target: 36,
-    reward: { kind: 'pet', amount: 11 },
+    reward: { kind: 'pet', amount: 10 },
   },
   {
     name: '雪地嘉年华',
@@ -46,8 +49,22 @@ export const events: EventConfig[] = [
     metric: 'adventureWins',
     label: '通过冒险关卡',
     target: 3,
-    reward: { kind: 'pet', amount: 11 },
+    reward: { kind: 'skin', amount: 19 },
   },
+]
+export interface WelcomeReward {
+  day: number
+  title: string
+  reward: Reward
+}
+export const welcomeRewards: readonly WelcomeReward[] = [
+  { day: 1, title: '启程补给', reward: { kind: 'coins', amount: 150 } },
+  { day: 2, title: '闪耀钻礼', reward: { kind: 'gems', amount: 10 } },
+  { day: 3, title: '萌宠相伴', reward: { kind: 'pet', amount: 1 } },
+  { day: 4, title: '成长基金', reward: { kind: 'coins', amount: 300 } },
+  { day: 5, title: '星光头饰', reward: { kind: 'hat', amount: 3 } },
+  { day: 6, title: '冒险礼钻', reward: { kind: 'gems', amount: 20 } },
+  { day: 7, title: '终极大礼', reward: { kind: 'skin', amount: 7 } },
 ]
 export const free: Reward[] = Array.from({ length: 15 }, (_, i) => {
   if (i === 4) return { kind: 'face', amount: 1 }

@@ -57,6 +57,9 @@ export class UIManager {
   private panel = ''
   private input?: { x: number; y: number; id: number; mouse: boolean; moved: boolean }
   private boostPointer?: number
+  private heldKeys = new Set<string>()
+  private pickReadyAt = 0
+  private ac = new AbortController()
   private lastHUD = ''
   private lastPaint = -Infinity
   private lastSkills = ''
@@ -69,46 +72,76 @@ export class UIManager {
   })
   private reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
   constructor() {
+    const sig = this.ac.signal
     document.body.insertAdjacentHTML('afterbegin', pigments())
-    document.addEventListener('click', (e) => {
-      this.audio.unlock()
-      if ((e.target as Element).closest('button')) this.audio.cue('click')
-      const button = (e.target as Element).closest<HTMLButtonElement>('button[data-action]')
-      if (button) this.action(button.dataset.action!)
-      else if (e.target === this.layer) this.close()
-    })
-    document.addEventListener('keydown', this.key)
-    document.addEventListener('keyup', (e) => {
-      if (e.code === 'Space' && this.game) this.game.snake.sprint = false
-    })
-    document.addEventListener('pointerdown', this.down)
-    document.addEventListener('pointermove', this.move)
-    document.addEventListener('pointerup', this.up)
-    document.addEventListener('pointercancel', this.up)
-    document.addEventListener('contextmenu', (e) => {
-      if (this.game) e.preventDefault()
-    })
-    window.addEventListener('blur', () => this.pause())
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.pause()
-      this.audio.visibility()
-    })
-    window.addEventListener('pagehide', () => this.pause())
-    document.addEventListener('input', (e) => {
-      const target = e.target as HTMLInputElement,
-        k = target.dataset.setting as keyof typeof this.p.settings
-      if (!k) return
-      this.syncProfile()
-      if (k === 'music' || k === 'sfx') this.p.settings[k] = +target.value / 100
-      else this.p.settings[k] = target.checked
-      this.quality()
-      this.audio.sync()
-      this.persist()
-    })
+    document.addEventListener(
+      'click',
+      (e) => {
+        this.audio.unlock()
+        if ((e.target as Element).closest('button')) this.audio.cue('click')
+        const button = (e.target as Element).closest<HTMLButtonElement>('button[data-action]')
+        if (button) this.action(button.dataset.action!)
+        else if (e.target === this.layer) this.close()
+      },
+      { signal: sig },
+    )
+    document.addEventListener('keydown', this.key, { signal: sig })
+    document.addEventListener(
+      'keyup',
+      (e) => {
+        this.heldKeys.delete(e.code)
+        if (e.code === 'Space' && this.game) this.game.snake.sprint = false
+      },
+      { signal: sig },
+    )
+    document.addEventListener('pointerdown', this.down, { signal: sig })
+    document.addEventListener('pointermove', this.move, { signal: sig })
+    document.addEventListener('pointerup', this.up, { signal: sig })
+    document.addEventListener('pointercancel', this.up, { signal: sig })
+    document.addEventListener(
+      'contextmenu',
+      (e) => {
+        if (this.game) e.preventDefault()
+      },
+      { signal: sig },
+    )
+    window.addEventListener('blur', () => this.pause(), { signal: sig })
+    document.addEventListener(
+      'visibilitychange',
+      () => {
+        if (document.hidden) this.pause()
+        this.audio.visibility()
+      },
+      { signal: sig },
+    )
+    window.addEventListener('pagehide', () => this.pause(), { signal: sig })
+    document.addEventListener(
+      'input',
+      (e) => {
+        const target = e.target as HTMLInputElement,
+          k = target.dataset.setting as keyof typeof this.p.settings
+        if (!k) return
+        this.syncProfile()
+        if (k === 'music' || k === 'sfx') this.p.settings[k] = +target.value / 100
+        else this.p.settings[k] = target.checked
+        this.quality()
+        this.audio.sync()
+        this.persist()
+      },
+      { signal: sig },
+    )
     rollover(this.p)
     this.quality()
     this.lobby()
     if (this.save.warning) this.tip(this.save.warning)
+  }
+  destroy() {
+    cancelAnimationFrame(this.frame)
+    clearTimeout(this.toastId)
+    this.observer.disconnect()
+    this.resetInput()
+    this.ac.abort()
+    this.audio.dispose()
   }
   private quality() {
     document.body.classList.toggle('low', this.p.settings.low || this.reduced)
@@ -169,6 +202,7 @@ export class UIManager {
   private lobby() {
     cancelAnimationFrame(this.frame)
     this.observer.disconnect()
+    this.resetInput()
     this.modal()
     this.game = undefined
     this.render = undefined
@@ -238,8 +272,10 @@ export class UIManager {
   private transition(g: GameEngine) {
     this.resetInput()
     this.audio.scene('play', false)
-    if (g.status === 'choosing') this.modal('pick', choices(g))
-    else if (g.status === 'ended' && !g.settled) {
+    if (g.status === 'choosing') {
+      this.pickReadyAt = performance.now() + 350
+      this.modal('pick', choices(g))
+    } else if (g.status === 'ended' && !g.settled) {
       this.syncProfile()
       rollover(this.p)
       const reward = settle(this.p, g)
@@ -596,6 +632,7 @@ export class UIManager {
       case 'skip':
       case 'pick':
         if (g?.status === 'choosing') {
+          if (id === 'pick' && performance.now() < this.pickReadyAt) return
           if (id === 'skip') {
             g.status = 'paused'
             this.modal('pause', paused(g))
@@ -620,6 +657,7 @@ export class UIManager {
       return
     }
     if (this.panel === 'pick' && /^Digit[123]$/.test(k) && g?.skills.offers[Number(k.slice(-1)) - 1]) {
+      this.pickReadyAt = 0
       this.action('pick:' + String(+k.slice(-1) - 1))
       return
     }
@@ -627,7 +665,17 @@ export class UIManager {
     if (k in arrows) {
       this.guided = true
       ev.preventDefault()
-      g.snake.key(arrows[k])
+      this.heldKeys.add(k)
+      let dx = 0,
+        dy = 0
+      for (const hk of this.heldKeys) {
+        if (hk in arrows) {
+          dx += Math.cos(arrows[hk])
+          dy += Math.sin(arrows[hk])
+        }
+      }
+      if (Math.abs(dx) > 0.1 && Math.abs(dy) > 0.1) g.snake.steer(Math.atan2(dy, dx))
+      else g.snake.key(arrows[k])
     }
     if (k === 'Space') {
       ev.preventDefault()
@@ -657,11 +705,14 @@ export class UIManager {
     }
     if (this.input.mouse) this.render!.aim(e.clientX, e.clientY)
     else {
-      const s = el('#stick')
-      el('#stick i').style.transform = ''
-      s.style.display = 'block'
-      s.style.left = e.clientX + 'px'
-      s.style.top = e.clientY + 'px'
+      const s = document.querySelector<HTMLElement>('#stick')
+      const knob = document.querySelector<HTMLElement>('#stick i')
+      if (knob) knob.style.transform = ''
+      if (s) {
+        s.style.display = 'block'
+        s.style.left = e.clientX + 'px'
+        s.style.top = e.clientY + 'px'
+      }
     }
   }
   private move = (e: PointerEvent) => {
@@ -671,23 +722,39 @@ export class UIManager {
       this.render!.aim(e.clientX, e.clientY)
       return
     }
-    const x = e.clientX - i.x,
+    let x = e.clientX - i.x,
       y = e.clientY - i.y,
       d = Math.hypot(x, y)
+    const knob = document.querySelector<HTMLElement>('#stick i')
     if (d < 6) {
-      el('#stick i').style.transform = ''
+      if (knob) knob.style.transform = ''
       return
     }
     i.moved = true
+    const maxR = 36
+    if (d > maxR) {
+      const shift = d - maxR
+      i.x += (x / d) * shift
+      i.y += (y / d) * shift
+      x = e.clientX - i.x
+      y = e.clientY - i.y
+      d = maxR
+      const s = document.querySelector<HTMLElement>('#stick')
+      if (s) {
+        s.style.left = i.x + 'px'
+        s.style.top = i.y + 'px'
+      }
+    }
     this.game.snake.steer(Math.atan2(y, x))
     const r = Math.min(32, d) / d
-    el('#stick i').style.transform = 'translate(' + x * r + 'px,' + y * r + 'px)'
+    if (knob) knob.style.transform = 'translate(' + x * r + 'px,' + y * r + 'px)'
   }
   private up = (e: PointerEvent) => {
     if (this.input?.id === e.pointerId) {
       if (!this.input.mouse && !this.input.moved && e.type === 'pointerup')
         this.render?.aim(e.clientX, e.clientY)
-      el('#stick').style.display = 'none'
+      const s = document.querySelector<HTMLElement>('#stick')
+      if (s) s.style.display = 'none'
       this.input = undefined
     }
     if (this.boostPointer === e.pointerId && this.game) {
@@ -696,9 +763,11 @@ export class UIManager {
     }
   }
   private resetInput() {
+    this.heldKeys.clear()
     this.boostPointer = undefined
     if (this.game) this.game.snake.sprint = false
-    if (this.input) el('#stick').style.display = 'none'
+    const s = document.querySelector<HTMLElement>('#stick')
+    if (s) s.style.display = 'none'
     this.input = undefined
   }
 }

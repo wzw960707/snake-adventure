@@ -2,6 +2,8 @@ import { characters, pets } from '../data/characters'
 import { plain } from '../art/mascot'
 import type { Mode } from '../engine/core'
 export const SAVE_KEY = 'sprout.adventure'
+export const EXPORT_FORMAT = 'sprout.adventure.export'
+export const EXPORT_SCHEMA_VERSION = 1
 export type Metrics = Record<string, number>
 export interface RecordEntry {
   score: number
@@ -10,6 +12,15 @@ export interface RecordEntry {
   length: number
   time: number
 }
+export interface ExportEnvelope {
+  format: typeof EXPORT_FORMAT
+  schemaVersion: number
+  profileVersion: number
+  exportedAt: number
+  profile: Profile
+}
+export type SaveStorage = Pick<Storage, 'getItem' | 'setItem'> &
+  Partial<Pick<Storage, 'removeItem'>>
 export const modes = {
   adventure: '冒险模式',
   endless: '无尽模式',
@@ -125,17 +136,84 @@ export function migrate(raw: string): Profile {
       .slice(0, 100)
   return p
 }
+export function exportSave(p: Profile): string {
+  const clean = migrate(JSON.stringify(p))
+  const envelope: ExportEnvelope = {
+    format: EXPORT_FORMAT,
+    schemaVersion: EXPORT_SCHEMA_VERSION,
+    profileVersion: clean.version,
+    exportedAt: Date.now(),
+    profile: clean,
+  }
+  return JSON.stringify(envelope)
+}
+export function importSave(raw: string): Profile {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(raw)
+  } catch {
+    throw Error('存档 JSON 解析失败')
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('存档格式错误')
+  const data = parsed as Record<string, unknown>
+  if ('format' in data) {
+    if (data.format !== EXPORT_FORMAT) throw Error('不支持的存档导出格式')
+    if (typeof data.schemaVersion !== 'number' || !Number.isInteger(data.schemaVersion) || data.schemaVersion < 1)
+      throw Error('导出存档版本无效')
+    if (data.schemaVersion > EXPORT_SCHEMA_VERSION) throw Error('导出格式版本过新，请更新游戏')
+    const currentVersion = fresh().version
+    if (typeof data.profileVersion !== 'number' || !Number.isInteger(data.profileVersion))
+      throw Error('存档版本号缺失')
+    if (data.profileVersion > currentVersion) throw Error('需要更新版本')
+    if (!data.profile || typeof data.profile !== 'object' || Array.isArray(data.profile))
+      throw Error('存档内容缺失')
+    const inner = data.profile as Record<string, unknown>
+    if (typeof inner.version === 'number' && inner.version !== data.profileVersion)
+      throw Error('存档版本号不一致')
+    return migrate(JSON.stringify({ ...inner, version: data.profileVersion }))
+  }
+  return migrate(raw)
+}
+function isQuotaError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false
+  const e = err as { name?: unknown; code?: unknown }
+  return (
+    e.name === 'QuotaExceededError' ||
+    e.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    e.code === 22 ||
+    e.code === 1014
+  )
+}
+function trimForQuota(p: Profile, maxRecords: number): Profile {
+  const records =
+    maxRecords > 0
+      ? [...p.records].sort((a, b) => b.score - a.score || b.date - a.date).slice(0, maxRecords)
+      : []
+  return { ...p, records }
+}
 export class SaveManager {
   warning = ''
   private readOnly = false
   private snapshot?: string | null
-  constructor(private storage?: Pick<Storage, 'getItem' | 'setItem'>) {
+  private pendingRaw?: string
+  constructor(private storage?: SaveStorage) {
     if (!storage)
       try {
         this.storage = window.localStorage
       } catch {
         this.warning = '本地存储不可用，进度仅在本页保留'
       }
+  }
+  get hasPending() {
+    return this.pendingRaw !== undefined
+  }
+  getPendingSnapshot(): Profile | undefined {
+    if (!this.pendingRaw) return undefined
+    try {
+      return migrate(this.pendingRaw)
+    } catch {
+      return undefined
+    }
   }
   load(): Profile {
     if (!this.storage) return fresh()
@@ -172,35 +250,126 @@ export class SaveManager {
   refresh() {
     if (this.storage && !this.readOnly) {
       try {
-        if ((this.storage.getItem(SAVE_KEY) ?? null) !== this.snapshot) return this.load()
+        if ((this.storage.getItem(SAVE_KEY) ?? null) !== this.snapshot) {
+          this.pendingRaw = undefined
+          return this.load()
+        }
       } catch {
         // save() will report the failure without overwriting unseen data.
       }
     }
   }
+  private tryQuotaFallback(p: Profile, full: string): { written: string; warning: string } | undefined {
+    if (!this.storage) return undefined
+    try {
+      this.storage.removeItem?.(SAVE_KEY + '.bak')
+    } catch {
+      // Continue with trimmed payload attempts even if backup removal fails.
+    }
+    const candidates: Array<{ payload: string; warning: string }> = [
+      { payload: full, warning: '存储空间紧张，已清理备份并保存进度' },
+      {
+        payload: JSON.stringify(trimForQuota(p, 20)),
+        warning: '存储空间不足，已裁剪历史记录并保存核心进度',
+      },
+      {
+        payload: JSON.stringify(trimForQuota(p, 0)),
+        warning: '存储空间不足，已清空历史记录并保存核心进度',
+      },
+    ]
+    for (const candidate of candidates) {
+      try {
+        this.storage.setItem(SAVE_KEY, candidate.payload)
+        return { written: candidate.payload, warning: candidate.warning }
+      } catch (err) {
+        if (!isQuotaError(err)) return undefined
+      }
+    }
+    return undefined
+  }
   save(p: Profile) {
     if (this.readOnly || !this.storage) return false
+    const next = JSON.stringify(p)
     try {
       const old = this.storage.getItem(SAVE_KEY) ?? null
       if (old !== (this.snapshot ?? null)) {
         this.warning = '其他页面刚更新了存档，本次更改未保存'
         return false
       }
-      const next = JSON.stringify(p)
-      this.storage.setItem(SAVE_KEY, next)
-      this.snapshot = next
-      this.warning = ''
-      // A full backup slot must not prevent a smaller primary update.
       try {
-        if (old) migrate(old)
-        this.storage.setItem(SAVE_KEY + '.bak', old || next)
-      } catch {
-        // Preserve the last usable backup if the previous primary was corrupt.
+        this.storage.setItem(SAVE_KEY, next)
+        this.snapshot = next
+        this.pendingRaw = undefined
+        this.warning = ''
+        // A full backup slot must not prevent a smaller primary update.
+        try {
+          if (old) migrate(old)
+          this.storage.setItem(SAVE_KEY + '.bak', old || next)
+        } catch {
+          // Preserve the last usable backup if the previous primary was corrupt.
+        }
+        return true
+      } catch (err) {
+        if (isQuotaError(err)) {
+          const fallback = this.tryQuotaFallback(p, next)
+          if (fallback) {
+            this.snapshot = fallback.written
+            this.pendingRaw = undefined
+            this.warning = fallback.warning
+            return true
+          }
+        }
+        this.pendingRaw = next
+        this.warning = '保存失败，进度仅在本页保留，请检查存储空间'
+        return false
       }
-      return true
     } catch {
+      this.pendingRaw = next
       this.warning = '保存失败，进度仅在本页保留，请检查存储空间'
       return false
     }
+  }
+  saveWithRetry(p: Profile, attempts = 3): boolean {
+    const tries = Math.max(1, attempts)
+    for (let i = 0; i < tries; i++) {
+      if (this.save(p)) return true
+      if (this.readOnly || !this.storage) break
+      if (this.warning === '其他页面刚更新了存档，本次更改未保存') break
+    }
+    if (!this.readOnly && this.storage) this.pendingRaw = JSON.stringify(p)
+    return false
+  }
+  retryPending(): boolean {
+    if (!this.pendingRaw) return true
+    if (this.readOnly || !this.storage) return false
+    const snap = this.getPendingSnapshot()
+    if (!snap) {
+      this.pendingRaw = undefined
+      return false
+    }
+    return this.save(snap)
+  }
+  exportProfile(p: Profile): string {
+    return exportSave(p)
+  }
+  importProfile(raw: string): { ok: boolean; profile?: Profile; error?: string } {
+    let profile: Profile
+    try {
+      profile = importSave(raw)
+    } catch (err) {
+      return { ok: false, error: (err as Error).message || '存档导入失败' }
+    }
+    if (this.readOnly || !this.storage) {
+      return { ok: false, profile, error: this.warning || '当前存储为只读状态，无法写入存档' }
+    }
+    try {
+      this.snapshot = this.storage.getItem(SAVE_KEY) ?? null
+    } catch {
+      return { ok: false, profile, error: '存档读取失败，无法导入' }
+    }
+    if (!this.saveWithRetry(profile, 2)) {
+      return { ok: false, profile, error: this.warning || '导入保存失败' }
+    }
+    return { ok: true, profile }
   }
 }

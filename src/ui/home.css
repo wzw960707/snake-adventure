@@ -787,3 +787,14 @@ svg {
     font-size: max(10px, 2.8dvh);
   }
 }
+@media (pointer: coarse) {
+  .settings,
+  .wallet,
+  .profile,
+  .mode,
+  .navitem {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+

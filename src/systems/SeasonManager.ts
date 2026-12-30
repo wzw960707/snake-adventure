@@ -1,11 +1,49 @@
 import { utcDay, utcWeek, utcMonth } from '../data/worlds'
-import { events, free, premium, type Reward } from '../data/events'
+import { events, free, premium, welcomeRewards, type Reward } from '../data/events'
 import type { Profile } from './SaveManager'
 import { spend } from './EconomyManager'
+import { claimCollectionTier } from './AchievementManager'
+
 export const seasonId = (day: number) => Math.floor((day - 20000) / 30) + 1
 export const nextSeason = (day: number) => 20000 + seasonId(day) * 30 - day
 export const eventFor = (day: number) =>
   events.find((e) => e.months.includes(new Date(day * 86400000).getUTCMonth() + 1))
+
+// 7 日新人迎新签到进度存在 p.stats.welcomeDays / welcomeLastDay 与 p.claimed['welcome0..6']，完全兼容旧存档
+export function welcomeDays(p: Profile) {
+  const saved = p.stats.welcomeDays || 0
+  if (saved > 0) return Math.min(welcomeRewards.length, saved)
+  return p.day > 0 || (p.stats.games || 0) > 0 ? 1 : 0
+}
+export function welcomeStatus(p: Profile) {
+  const days = welcomeDays(p)
+  return welcomeRewards.map((entry, index) => {
+    const key = 'welcome' + index
+    const claimed = p.claimed.includes(key)
+    const unlocked = index < days
+    return {
+      index,
+      day: entry.day,
+      title: entry.title,
+      reward: entry.reward,
+      key,
+      unlocked,
+      claimed,
+      canClaim: unlocked && !claimed,
+    }
+  })
+}
+export function hasWelcomeReward(p: Profile) {
+  return welcomeStatus(p).some((d) => d.canClaim)
+}
+export function claimWelcome(p: Profile, dayIndex: number) {
+  const item = welcomeStatus(p)[dayIndex]
+  if (!item || !item.canClaim) return false
+  p.claimed.push(item.key)
+  grant(p, item.reward)
+  return true
+}
+
 export function rollover(p: Profile, day = utcDay()) {
   if (p.day >= day) return false
   const week = utcWeek(day),
@@ -27,6 +65,13 @@ export function rollover(p: Profile, day = utcDay()) {
     p.week = week
     p.weekly = {}
     expire('week')
+  }
+  if (
+    (p.stats.welcomeDays || 0) < welcomeRewards.length &&
+    (p.stats.welcomeLastDay || 0) < day
+  ) {
+    p.stats.welcomeDays = Math.min(welcomeRewards.length, (p.stats.welcomeDays || 0) + 1)
+    p.stats.welcomeLastDay = day
   }
   p.day = day
   p.daily = {}
@@ -87,6 +132,15 @@ export function rewards(p: Profile) {
   ]
 }
 export function claimEvent(p: Profile, i: number) {
+  // 支持通过统一事件入口领取图鉴分段进度奖励 (100..123) 与 7 日新人迎新签到 (200..206)
+  if (i >= 200 && i < 200 + welcomeRewards.length) {
+    return claimWelcome(p, i - 200)
+  }
+  if (i >= 100 && i < 124) {
+    const tab = Math.floor((i - 100) / 4)
+    const tier = (i - 100) % 4
+    return claimCollectionTier(p, tab, tier)
+  }
   const e = rewards(p)[i]
   if (!e || p.claimed.includes(e.key) || e.value < e.target) return false
   p.claimed.push(e.key)

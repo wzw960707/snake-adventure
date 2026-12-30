@@ -12,6 +12,21 @@ export const collections = [
   ['地图', worlds.map((w) => w[0])],
   ['首领', worlds.map((w) => w[1])],
 ] as const
+
+export interface CollectionTier {
+  percent: number
+  coins: number
+  gems: number
+}
+
+// 图鉴分段进度奖励（25% / 50% / 75% / 100%），100% 沿用旧存档 key 'book<tab>' 保持向后兼容
+export const collectionTiers: readonly CollectionTier[] = [
+  { percent: 25, coins: 120, gems: 5 },
+  { percent: 50, coins: 200, gems: 10 },
+  { percent: 75, coins: 300, gems: 15 },
+  { percent: 100, coins: 0, gems: 30 },
+]
+
 export function discovered(p: Profile, tab: number, i: number) {
   if (tab === 0) return p.owned.includes(i)
   if (tab === 1) return !!p.petLevels[i]
@@ -20,6 +35,50 @@ export function discovered(p: Profile, tab: number, i: number) {
 export function collectionCount(p: Profile, tab: number) {
   return collections[tab][1].filter((_, i) => discovered(p, tab, i)).length
 }
+export function collectionTierKey(tab: number, tierIndex: number) {
+  const tier = collectionTiers[tierIndex]
+  return tier && tier.percent === 100 ? 'book' + tab : 'book' + tab + '_' + (tier?.percent ?? 0)
+}
+export function collectionTierTarget(tab: number, tierIndex: number) {
+  const total = collections[tab]?.[1].length || 0
+  const tier = collectionTiers[tierIndex]
+  if (!total || !tier) return Infinity
+  return Math.min(total, Math.max(1, Math.ceil((total * tier.percent) / 100)))
+}
+export function collectionMilestones(p: Profile, tab: number) {
+  const count = collectionCount(p, tab)
+  const total = collections[tab][1].length
+  return collectionTiers.map((tier, index) => {
+    const target = collectionTierTarget(tab, index)
+    const key = collectionTierKey(tab, index)
+    const claimed = p.claimed.includes(key)
+    const reached = count >= target
+    return {
+      index,
+      percent: tier.percent,
+      coins: tier.coins,
+      gems: tier.gems,
+      target,
+      count,
+      total,
+      key,
+      reached,
+      claimed,
+      canClaim: reached && !claimed,
+    }
+  })
+}
+export function claimCollectionTier(p: Profile, tab: number, tierIndex: number) {
+  if (tab < 0 || tab >= collections.length || tierIndex < 0 || tierIndex >= collectionTiers.length)
+    return false
+  const m = collectionMilestones(p, tab)[tierIndex]
+  if (!m || !m.canClaim) return false
+  p.claimed.push(m.key)
+  p.coins += m.coins
+  p.gems += m.gems
+  return true
+}
+
 export interface Goal {
   title: string
   metric: string

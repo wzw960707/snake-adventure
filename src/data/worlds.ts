@@ -6,6 +6,175 @@ export const worlds = [
   ['魔法沙漠', '沙丘法老', '流沙使安全边界缓慢收缩', '#eeb75f'],
   ['机械都市', '齿轮暴君', '齿轮区周期放电，更多冲锋怪', '#60c7c7'],
 ] as const
+
+export interface WorldEnv {
+  bossFallback: number
+  bossKills: number
+  bossFood: number
+  bossHp: number
+  bossRadius: number
+  bossSkillInterval: number
+}
+
+export const worldEnvs: readonly WorldEnv[] = [
+  { bossFallback: 55, bossKills: 6, bossFood: 28, bossHp: 56, bossRadius: 36, bossSkillInterval: 7.5 },
+  { bossFallback: 60, bossKills: 8, bossFood: 34, bossHp: 66, bossRadius: 37, bossSkillInterval: 7.0 },
+  { bossFallback: 65, bossKills: 10, bossFood: 40, bossHp: 76, bossRadius: 38, bossSkillInterval: 6.5 },
+  { bossFallback: 70, bossKills: 12, bossFood: 46, bossHp: 86, bossRadius: 37, bossSkillInterval: 6.2 },
+  { bossFallback: 75, bossKills: 14, bossFood: 52, bossHp: 96, bossRadius: 39, bossSkillInterval: 6.0 },
+  { bossFallback: 80, bossKills: 16, bossFood: 58, bossHp: 108, bossRadius: 40, bossSkillInterval: 5.5 },
+] as const
+
+export interface WorldRule {
+  specialInterval: number
+  bonusFoodType: number
+  bonusFoodCount: number
+  speedMod: number
+  icePatchSlow: number
+  gravityPeriod: number
+  gravityWindow: number
+  gravityBoost: number
+  borderShrink: number
+  maxBorder: number
+  sandOuterSlow: number
+  dangerZones: boolean
+  zoneInterval: number
+  zoneRadius: number
+  extraChargerCap: number
+  rockDelta: number
+  bossChargeTarget: number
+  bossMaxWait: number
+}
+
+export const worldRules: readonly WorldRule[] = [
+  // 0: 糖果森林 — 高频糖果雨与轻快节奏
+  {
+    specialInterval: 9,
+    bonusFoodType: 5,
+    bonusFoodCount: 2,
+    speedMod: 1,
+    icePatchSlow: 1,
+    gravityPeriod: 0,
+    gravityWindow: 0,
+    gravityBoost: 1,
+    borderShrink: 0,
+    maxBorder: 0,
+    sandOuterSlow: 1,
+    dangerZones: false,
+    zoneInterval: 0,
+    zoneRadius: 0,
+    extraChargerCap: 0,
+    rockDelta: 0,
+    bossChargeTarget: 28,
+    bossMaxWait: 55,
+  },
+  // 1: 冰雪王国 — 冰晶减速与冰面寒流、香蕉加速补给
+  {
+    specialInterval: 11,
+    bonusFoodType: 2,
+    bonusFoodCount: 1,
+    speedMod: 1,
+    icePatchSlow: 0.72,
+    gravityPeriod: 0,
+    gravityWindow: 0,
+    gravityBoost: 1,
+    borderShrink: 0,
+    maxBorder: 0,
+    sandOuterSlow: 1,
+    dangerZones: false,
+    zoneInterval: 0,
+    zoneRadius: 0,
+    extraChargerCap: 0,
+    rockDelta: 1,
+    bossChargeTarget: 36,
+    bossMaxWait: 60,
+  },
+  // 2: 熔岩火山 — 地面熔岩喷发预警 + 高能果实高风险高回报
+  {
+    specialInterval: 10,
+    bonusFoodType: 7,
+    bonusFoodCount: 1,
+    speedMod: 1.03,
+    icePatchSlow: 1,
+    gravityPeriod: 0,
+    gravityWindow: 0,
+    gravityBoost: 1,
+    borderShrink: 0,
+    maxBorder: 0,
+    sandOuterSlow: 1,
+    dangerZones: true,
+    zoneInterval: 9.5,
+    zoneRadius: 96,
+    extraChargerCap: 0,
+    rockDelta: 1,
+    bossChargeTarget: 44,
+    bossMaxWait: 65,
+  },
+  // 3: 星空宇宙 — 失重加速波与流星雨交替，场地更开阔
+  {
+    specialInterval: 10,
+    bonusFoodType: 3,
+    bonusFoodCount: 2,
+    speedMod: 1,
+    icePatchSlow: 1,
+    gravityPeriod: 20,
+    gravityWindow: 6,
+    gravityBoost: 1.22,
+    borderShrink: 0,
+    maxBorder: 0,
+    sandOuterSlow: 1,
+    dangerZones: true,
+    zoneInterval: 10.5,
+    zoneRadius: 88,
+    extraChargerCap: 0,
+    rockDelta: -1,
+    bossChargeTarget: 52,
+    bossMaxWait: 70,
+  },
+  // 4: 魔法沙漠 — 流沙缩圈 + 外缘减速 + 绿洲金币补给
+  {
+    specialInterval: 10,
+    bonusFoodType: 8,
+    bonusFoodCount: 2,
+    speedMod: 1,
+    icePatchSlow: 1,
+    gravityPeriod: 0,
+    gravityWindow: 0,
+    gravityBoost: 1,
+    borderShrink: 0.72,
+    maxBorder: 132,
+    sandOuterSlow: 0.86,
+    dangerZones: false,
+    zoneInterval: 0,
+    zoneRadius: 0,
+    extraChargerCap: 0,
+    rockDelta: 0,
+    bossChargeTarget: 60,
+    bossMaxWait: 75,
+  },
+  // 5: 机械都市 — 齿轮区周期放电 + 高密度冲锋怪 + 快节奏传送带移速
+  {
+    specialInterval: 9,
+    bonusFoodType: 7,
+    bonusFoodCount: 1,
+    speedMod: 1.05,
+    icePatchSlow: 1,
+    gravityPeriod: 0,
+    gravityWindow: 0,
+    gravityBoost: 1,
+    borderShrink: 0,
+    maxBorder: 0,
+    sandOuterSlow: 1,
+    dangerZones: true,
+    zoneInterval: 8.5,
+    zoneRadius: 104,
+    extraChargerCap: 5,
+    rockDelta: 2,
+    bossChargeTarget: 68,
+    bossMaxWait: 80,
+  },
+] as const
+
 export type Goal = 'eat' | 'kill' | 'time' | 'combo' | 'treasure' | 'boss'
 export const stageNames = [
   '苹果草地',
@@ -34,29 +203,29 @@ export const stageNames = [
   '终极引擎',
 ]
 const targets: [Goal, number][] = [
-  ['eat', 75],
-  ['kill', 14],
-  ['treasure', 5],
+  ['eat', 38],
+  ['kill', 7],
+  ['treasure', 3],
   ['boss', 1],
   ['combo', 14],
-  ['time', 180],
-  ['kill', 18],
+  ['time', 165],
+  ['kill', 16],
   ['boss', 1],
-  ['eat', 86],
-  ['kill', 21],
-  ['time', 185],
+  ['eat', 68],
+  ['kill', 19],
+  ['time', 175],
   ['boss', 1],
-  ['combo', 19],
+  ['combo', 18],
+  ['treasure', 6],
+  ['eat', 84],
+  ['boss', 1],
+  ['time', 190],
   ['treasure', 7],
-  ['eat', 99],
+  ['combo', 22],
   ['boss', 1],
+  ['kill', 26],
+  ['eat', 105],
   ['time', 205],
-  ['treasure', 8],
-  ['combo', 24],
-  ['boss', 1],
-  ['kill', 28],
-  ['eat', 120],
-  ['time', 220],
   ['boss', 1],
 ]
 export function objective(goal: Goal, target: number, world: number) {
@@ -77,9 +246,13 @@ function objectives(goal: Goal, target: number, id: number) {
   const world = Math.floor(id / 4),
     main = objective(goal, target, world)
   if (goal === 'time' || goal === 'boss') return [main]
-  const hunt = objective('kill', 16 + world, world)
-  const picnic = objective('eat', 76 + world * 5, world)
-  const loot = objective('treasure', 5 + world, world)
+  // 新手世界 (1-1 ~ 1-3) 压缩三段式目标数量，控制 1-1 在 60~100 秒内完成
+  if (id === 0) return [main, objective('kill', 7, world), objective('treasure', 2, world)]
+  if (id === 1) return [main, objective('treasure', 2, world), objective('eat', 30, world)]
+  if (id === 2) return [main, objective('kill', 8, world), objective('eat', 36, world)]
+  const hunt = objective('kill', 13 + world * 2, world)
+  const picnic = objective('eat', 56 + world * 7, world)
+  const loot = objective('treasure', 4 + world, world)
   switch (goal) {
     case 'eat':
       return [main, hunt, loot]
@@ -91,18 +264,23 @@ function objectives(goal: Goal, target: number, id: number) {
       return [main, hunt, picnic]
   }
 }
-export const levels = targets.map(([goal, target], id) => ({
-  id,
-  goal,
-  target,
-  world: Math.floor(id / 4),
-  name: stageNames[id],
-  code: Math.floor(id / 4) + 1 + '-' + ((id % 4) + 1),
-  rocks: 2 + Math.floor(id / 2) + (id % 4),
-  seed: 8001 + id * 1637,
-  description: objective(goal, target, Math.floor(id / 4)).description,
-  objectives: objectives(goal, target, id),
-}))
+export const levels = targets.map(([goal, target], id) => {
+  const world = Math.floor(id / 4)
+  const rule = worldRules[world]
+  return {
+    id,
+    goal,
+    target,
+    world,
+    rule,
+    name: stageNames[id],
+    code: world + 1 + '-' + ((id % 4) + 1),
+    rocks: Math.max(1, 2 + Math.floor(id / 2) + (id % 4) + rule.rockDelta),
+    seed: 8001 + id * 1637,
+    description: objective(goal, target, world).description,
+    objectives: objectives(goal, target, id),
+  }
+})
 export const dailyRules = [
   ['甜蜜风暴', '糖果增多 · 出门自带贪吃领域'],
   ['环形试炼', '边界收缩 · 无生存系技能'],

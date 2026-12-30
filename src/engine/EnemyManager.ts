@@ -24,8 +24,12 @@ export class EnemyManager {
   ) {}
   spawn(head: Point, level: number, kind = 0, border = 0) {
     if (this.list.length >= 26) return
-    const x = this.rng.next() > 0.5 ? W - border - 42 : border + 42
-    const y = border + 50 + this.rng.next() * (H - border * 2 - 100)
+    const minX = border + 42
+    const maxX = Math.max(minX, W - border - 42)
+    const minY = border + 50
+    const maxY = Math.max(minY, H - border - 50)
+    const x = this.rng.next() > 0.5 ? maxX : minX
+    const y = minY + this.rng.next() * (maxY - minY)
     const hp = kind === 3 ? 54 + level * 5 : 2 + level * 0.44 + (kind === 2 ? 1 : 0)
     const e: Enemy = {
       kind,
@@ -82,7 +86,12 @@ export class EnemyManager {
     }
     for (const e of this.list) {
       e.flash = Math.max(0, e.flash - dt)
-      if (e.hp <= 0 || (e.ice -= dt) > 0) continue
+      if (e.hp <= 0) continue
+      if ((e.ice -= dt) > 0) {
+        e.x = clamp(e.x, border + e.r, W - border - e.r)
+        e.y = clamp(e.y, border + e.r, H - border - e.r)
+        continue
+      }
       const delta = dt * speed * (slow && sq(head, e) < 265 ** 2 ? 0.35 : 1)
       const a = angle(e, head)
       e.reload -= delta

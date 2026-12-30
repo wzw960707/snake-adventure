@@ -86,6 +86,7 @@ export class Effects {
 export class FixedClock {
   private lag = 0
   advance(dt: number, step: () => void) {
+    if (!Number.isFinite(dt) || dt <= 0) return
     this.lag += Math.min(dt, 0.15)
     while (this.lag + 1e-10 >= STEP) {
       this.lag -= STEP

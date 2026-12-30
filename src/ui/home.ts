@@ -21,6 +21,7 @@ export function home(p: Profile) {
  <div class="wallet">${(['coin', 'gem'] as const).map((k) => `<button data-action="shop" class="currency">${icon(k)}${format(k === 'coin' ? p.coins : p.gems)}<i>${icon('add')}</i></button>`).join('')}</div>
  <button data-action="settings" aria-label="设置" class="round settings">${icon('gear')}</button>
  </header>
+ <div class="homeMain">
  ${title()}
  <aside class="shortcuts">${nav('season', '赛季通行证', 'pass', hasPassReward(p))}${nav(
    'events',
@@ -31,6 +32,7 @@ export function home(p: Profile) {
  <div class="heroes"><button class="hero" data-action="pat" aria-label="轻触小蛇">${mascot(p.outfit)}</button><button class="friend" data-action="pets" aria-label="伙伴">${petArt(p.pet)}</button></div>
  <div class="actions"><button data-action="modes" class="mode">${icon('map')}<b>${modes[p.mode]}${p.mode === 'adventure' ? ' · ' + levels[p.stage].code : ''}</b>${icon('swap')}</button>
  <button class="start" data-action="start">${icon('play')}<span>开始游戏</span></button></div>
+ </div>
  <nav class="dock">${nav('characters', '角色', 'snake')}${nav('pets', '宠物', 'pet')}${nav('talents', '天赋', 'tree')}${nav('book', '图鉴')}${nav('tasks', '任务', 'quest', availableReward(p))}${nav('shop', '商店')}</nav>
  </section>`
 }

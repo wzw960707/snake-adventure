@@ -27,34 +27,68 @@ export class AudioManager {
   private context?: AudioContext
   private music?: GainNode
   private effects?: GainNode
+  private timer?: ReturnType<typeof setInterval>
   private track: keyof typeof patterns = 'lobby'
   private index = 0
   private next = 0
   private running = false
+  private disposed = false
   private lastCast = -1
   constructor(private settings: Profile['settings']) {}
+  private isHidden() {
+    return typeof document !== 'undefined' && document.hidden
+  }
+  private shouldSchedule() {
+    return (
+      !this.disposed &&
+      !!this.context &&
+      this.running &&
+      !this.settings.mute &&
+      this.settings.music > 0 &&
+      !this.isHidden()
+    )
+  }
+  private stopScheduler() {
+    if (this.timer !== undefined) {
+      globalThis.clearInterval(this.timer)
+      this.timer = undefined
+    }
+  }
+  private updateScheduler() {
+    if (this.shouldSchedule()) {
+      if (this.timer === undefined) this.timer = globalThis.setInterval(() => this.schedule(), 75)
+    } else {
+      this.stopScheduler()
+    }
+  }
   unlock() {
-    if (!window.AudioContext) return
+    if (this.disposed) return
+    const AudioCtx = globalThis.AudioContext
+    if (!AudioCtx) return
     if (!this.context) {
-      const ctx = (this.context = new AudioContext())
+      const ctx = (this.context = new AudioCtx())
       this.music = ctx.createGain()
       this.music.connect(ctx.destination)
       this.effects = ctx.createGain()
       this.effects.connect(ctx.destination)
       this.sync()
-      window.setInterval(() => this.schedule(), 75)
     }
-    if (!document.hidden && this.context.state === 'suspended')
+    if (!this.isHidden() && this.context.state === 'suspended')
       void this.context.resume().catch(() => {})
+    this.updateScheduler()
   }
   sync() {
-    if (!this.context) return
-    const s = this.settings,
-      at = this.context.currentTime
-    this.music!.gain.setTargetAtTime(this.running && !s.mute ? s.music : 0, at, 0.018)
-    this.effects!.gain.setTargetAtTime(s.mute ? 0 : s.sfx, at, 0.012)
+    if (this.disposed) return
+    if (this.context && this.music && this.effects) {
+      const s = this.settings,
+        at = this.context.currentTime
+      this.music.gain.setTargetAtTime(this.running && !s.mute ? s.music : 0, at, 0.018)
+      this.effects.gain.setTargetAtTime(s.mute ? 0 : s.sfx, at, 0.012)
+    }
+    this.updateScheduler()
   }
   scene(track: keyof typeof patterns, active = true) {
+    if (this.disposed) return
     if (track !== this.track) {
       this.index = 0
       this.track = track
@@ -64,8 +98,34 @@ export class AudioManager {
     this.sync()
   }
   visibility() {
-    if (document.hidden) void this.context?.suspend()
-    else if (this.context) this.unlock()
+    if (this.disposed) return
+    if (this.isHidden()) {
+      this.stopScheduler()
+      void this.context?.suspend().catch(() => {})
+    } else if (this.context) {
+      this.unlock()
+    }
+  }
+  dispose() {
+    if (this.disposed) return
+    this.disposed = true
+    this.running = false
+    this.stopScheduler()
+    try {
+      this.music?.disconnect()
+    } catch {
+      // Ignore disconnect errors on torn-down audio graphs.
+    }
+    try {
+      this.effects?.disconnect()
+    } catch {
+      // Ignore disconnect errors on torn-down audio graphs.
+    }
+    const ctx = this.context
+    this.context = undefined
+    this.music = undefined
+    this.effects = undefined
+    if (ctx && ctx.state !== 'closed') void ctx.close().catch(() => {})
   }
   private note(
     bus: GainNode,
@@ -75,8 +135,9 @@ export class AudioManager {
     vol: number,
     wave: OscillatorType = 'sine',
   ) {
-    const ctx = this.context!,
-      o = ctx.createOscillator(),
+    const ctx = this.context
+    if (!ctx || this.disposed) return
+    const o = ctx.createOscillator(),
       v = ctx.createGain()
     o.type = wave
     o.frequency.value = 440 * 2 ** ((key - 69) / 12)
@@ -93,6 +154,7 @@ export class AudioManager {
     }
   }
   cue = (cue: Cue) => {
+    if (this.disposed) return
     const t = this.context?.currentTime
     if (t === undefined || !this.effects || this.settings.mute || !this.settings.sfx) return
     if (cue === 'cast') {
@@ -112,18 +174,21 @@ export class AudioManager {
     )
   }
   private schedule() {
-    const ctx = this.context
-    if (!ctx || ctx.state !== 'running' || !this.running || this.settings.mute || !this.settings.music)
+    if (!this.shouldSchedule()) {
+      this.stopScheduler()
       return
+    }
+    const ctx = this.context
+    if (!ctx || ctx.state !== 'running' || !this.music) return
     const lobby = this.track === 'lobby',
       step = lobby ? 0.28 : 0.215
     this.next = Math.max(this.next, ctx.currentTime + 0.01)
     while (this.next < ctx.currentTime + 0.16) {
       const n = patterns[this.track][this.index],
         bass = (lobby ? [48, 45, 41, 43] : [45, 41, 48, 43])[Math.floor(this.index / 8)]
-      if (n) this.note(this.music!, n, this.next, 0.48, 0.14)
-      if (this.index % 4 === 0) this.note(this.music!, bass, this.next, 0.84, 0.14, 'triangle')
-      if (this.index % 4 === 2) this.note(this.music!, bass + 7, this.next, 0.3, 0.072)
+      if (n) this.note(this.music, n, this.next, 0.48, 0.14)
+      if (this.index % 4 === 0) this.note(this.music, bass, this.next, 0.84, 0.14, 'triangle')
+      if (this.index % 4 === 2) this.note(this.music, bass + 7, this.next, 0.3, 0.072)
       this.index = (this.index + 1) % 32
       this.next += step
     }

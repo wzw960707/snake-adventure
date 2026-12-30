@@ -1,9 +1,15 @@
 import { characters, pets, rarity, tints } from '../data/characters'
 import { dailyRules, levels, ruleFor, utcDay, worlds } from '../data/worlds'
 import { skills, synergies } from '../data/skills'
+import type { Reward } from '../data/events'
 import { foods } from '../engine/FoodManager'
 import { talents } from '../systems/PetManager'
-import { collections, collectionCount, discovered } from '../systems/AchievementManager'
+import {
+  collections,
+  collectionCount,
+  collectionMilestones,
+  discovered,
+} from '../systems/AchievementManager'
 import { goalSets, getProgress } from '../systems/QuestManager'
 import {
   cost,
@@ -15,7 +21,8 @@ import {
   talentAvailable,
   type Currency,
 } from '../systems/EconomyManager'
-import { playerLevel, playerProgress } from '../systems/PlayerManager'
+import { nextLevelReward, playerLevel, playerProgress } from '../systems/PlayerManager'
+import { welcomeDays, welcomeStatus } from '../systems/SeasonManager'
 import { modes, type Profile } from '../systems/SaveManager'
 import type { Mode } from '../engine/core'
 import { mascot, petArt, plain } from '../art/mascot'
@@ -29,15 +36,28 @@ export const price = ([currency, n]: [Currency, number]) =>
   icon(currency === 'gems' ? 'gem' : 'coin') + n
 export const funds = (p: Profile) =>
   `<div class="funds">${price(['coins', p.coins])}　${price(['gems', p.gems])}</div>`
+function rewardLabel(r: Reward) {
+  if (r.kind === 'coins' || r.kind === 'gems') return price([r.kind, r.amount])
+  if (r.kind === 'pet') return pets[r.amount][0]
+  if (r.kind === 'skin') return characters[r.amount][0]
+  return decor[r.kind][r.amount]
+}
 export function profile(p: Profile) {
+  const level = playerLevel(p)
   const xp = playerProgress(p)
+  const upcoming = nextLevelReward(level)
   return dialog(
     '冒险家档案',
-    `<div class="center"><div class="portrait">${mascot(p.outfit, true)}</div><h3>Lv.${playerLevel(p)} · ${p.name}</h3>
+    `<div class="center"><div class="portrait">${mascot(p.outfit, true)}</div><h3>Lv.${level} · ${p.name}</h3>
  ${meter(xp.now, xp.goal)}
  <div class="stats"><span>完成对局<b>${p.stats.games || 0}</b></span><span>最高分<b>${p.stats.score || 0}</b></span><span>最长生存<b>${p.stats.maxTime || 0} 秒</b></span></div>
  <div class="row"><input id="playerName" aria-label="昵称" value="${p.name}" maxlength="10">${btn('rename', '修改昵称')}</div>
- <p class="hint">Lv.2 开启生存挑战和天赋，Lv.3 开启竞技模式并获得西瓜蛇，Lv.4 获得抱抱熊。通关可解锁新地图。</p>
+ <p class="hint">${
+   upcoming
+     ? '下一阶段奖励（Lv.' + upcoming.level + '）：' + upcoming.label
+     : '已集齐 Lv.5~Lv.30 全部冒险家等级奖励！'
+ }</p>
+ <p class="hint">Lv.2 开启生存与天赋，Lv.3 开启竞技并得西瓜蛇，Lv.4 得抱抱熊，Lv.5~Lv.30 每级均有成长礼（含薄荷蛇、云团羊、蜜桃蛇、啾啾鸟、魔法蛇与火焰蛇）。</p>
  ${btn('tutorial', '操作指南')}</div>`,
     'compact',
   )
@@ -48,7 +68,7 @@ export function modePicker(p: Profile) {
   const rule = dailyRules[ruleFor(utcDay())]
   const desc = [
     '探索 6 个世界，完成目标并挑战首领',
-    '不断成长，挑战本地最高分',
+    '跨世界生态轮换与阶段首领波次，挑战最高分',
     '避开危险区与冲锋怪，坚持 180 秒',
     '与 5 条 AI 蛇比拼长度，限时 180 秒',
     rule[0] + ' · ' + rule[1],
@@ -136,13 +156,26 @@ export function talentTree(p: Profile, tab: number) {
 export function book(p: Profile, tab: number) {
   const items = collections[tab][1],
     n = collectionCount(p, tab)
+  const tiers = collectionMilestones(p, tab)
+  const tierButtons = tiers
+    .map((m) => {
+      const action = m.percent === 100 ? 'complete:' + tab : 'event:' + (100 + tab * 4 + m.index)
+      const reward =
+        m.coins && m.gems
+          ? price(['coins', m.coins]) + ' ' + price(['gems', m.gems])
+          : price(['gems', m.gems])
+      const label = m.claimed ? m.percent + '% 已领' : m.percent + '% ' + reward
+      return btn(action, label, 'btn ' + (m.canClaim ? 'main' : ''), !m.canClaim)
+    })
+    .join('')
   return dialog(
     '冒险图鉴',
     `${tabs(
       collections.map((t) => t[0]),
       tab,
     )}
- <div class="row"><b>收集进度　${n} / ${items.length}</b>${btn('complete:' + tab, p.claimed.includes('book' + tab) ? '已领取' : '集齐领取 ' + price(['gems', 30]), 'btn main', n < items.length || p.claimed.includes('book' + tab))}</div>
+ <div class="row"><b>收集进度　${n} / ${items.length}（${Math.floor((n * 100) / items.length)}%）</b></div>
+ <div class="row">${tierButtons}</div>
  <div class="grid">${items
    .map((name, i) => {
      const seen = discovered(p, tab, i)
@@ -184,6 +217,17 @@ export function tasks(p: Profile, t: number) {
         y = getProgress(p, t, b)
       return Number(y.can) - Number(x.can) || Number(x.done) - Number(y.done)
     })
+  const welcomeList = welcomeStatus(p)
+  const welcomeDone = welcomeList.every((d) => d.claimed)
+  const welcomeBlock =
+    t === 0 && !welcomeDone
+      ? `<p class="hint">七日迎新签到（已累计登录 ${welcomeDays(p)} / 7 天，重复外观或宠物将自动转为钻石）</p><div class="list">${welcomeList
+          .map(
+            (d) =>
+              `<div class="card entry task"><div><h3>第 ${d.day} 天 · ${d.title}</h3><p>${d.unlocked ? '已达签到天数' : '累计登录第 ' + d.day + ' 天解锁'}</p></div><div><div class="funds">${rewardLabel(d.reward)}</div></div>${btn('event:' + (200 + d.index), d.claimed ? '已领取' : d.canClaim ? '领取' : '待解锁', 'btn main', !d.canClaim)}</div>`,
+          )
+          .join('')}</div>`
+      : ''
   return dialog(
     '任务与成就',
     `${tabs(['每日任务', '每周任务', '成就'], t)}<p class="hint">${
@@ -204,7 +248,7 @@ export function tasks(p: Profile, t: number) {
      const { goal, value, can, done } = getProgress(p, t, i)
      return `<div class="card entry task"><div><h3>${goal.title}</h3><p>${goal.desc} × ${goal.target}</p>${meter(value, goal.target)}</div><div><div class="funds">${price(['coins', goal.coins])} ${price(['gems', goal.gems])}</div>${goal.pass ? '<small>赛季经验 +' + goal.pass + '</small>' : ''}</div>${btn('claim:' + i, done ? '已领取' : can ? '领取' : '进行中', 'btn main', !can)}</div>`
    })
-   .join('')}</div>`,
+   .join('')}</div>${welcomeBlock}`,
     'quests',
   )
 }

@@ -94,7 +94,11 @@ export class GameEngine {
       : this.levels.goal(this)
   }
   start() {
-    if (this.status === 'ready' || this.status === 'paused') this.status = 'playing'
+    if (this.status === 'ready') this.status = 'playing'
+    else if (this.status === 'paused') {
+      this.status = 'playing'
+      this.snake.hurt = Math.max(this.snake.hurt, 0.8)
+    }
   }
   pause() {
     if (this.status === 'playing') {
@@ -119,6 +123,7 @@ export class GameEngine {
     this.grant(skill[0])
     this.picks++
     this.skills.offers = []
+    this.snake.hurt = Math.max(this.snake.hurt, 0.8)
     this.status = 'playing'
   }
   grant(k: Key) {
@@ -157,11 +162,11 @@ export class GameEngine {
       this.fx.cue('hit')
       return
     }
-    if (l('thorn')) this.pulse(175, 2 * l('thorn'), '#fc66bd')
     if (this.shield) {
       this.shield = false
       this.fx.burst(s, '#35caff')
       this.say('护盾抵挡')
+      if (l('thorn')) this.pulse(175, 2 * l('thorn'), '#fc66bd')
       return
     }
     if (
@@ -180,6 +185,7 @@ export class GameEngine {
     this.fx.cue('hit')
     this.fx.burst(s, '#fc5a55')
     this.say(reason + ' · 生命 -1')
+    if (l('thorn')) this.pulse(175, 2 * l('thorn'), '#fc66bd')
     if (this.hp <= 0) {
       if (!this.revived && l('revive')) {
         this.revived = true
@@ -409,14 +415,14 @@ export class GameEngine {
     )
     const mode = this.options.mode
     const before = this.map.rocks.length
-    this.map.tick(
+    const rocksChanged = this.map.tick(
       dt,
       s,
       this.level,
       mode === 'endless',
       mode === 'survival' || this.levels.danger || (mode === 'endless' && this.time > 120),
     )
-    if (this.map.rocks.length !== before)
+    if (rocksChanged || this.map.rocks.length !== before)
       this.food.items = this.food.items.filter((f) => this.map.valid(f, 18))
     const hit = this.map.collision(s, this.radius)
     if (hit) this.damage(hit)

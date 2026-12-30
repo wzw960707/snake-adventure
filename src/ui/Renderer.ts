@@ -185,7 +185,9 @@ export class Renderer {
     this.backgroundHeight = this.h * this.ratio
     this.canvas.width = this.backgroundWidth
     this.canvas.height = this.backgroundHeight
-    this.scale = Math.max(this.h / H, this.w / W)
+    const coverScale = Math.max(this.h / H, this.w / W)
+    const minFovScale = Math.min(this.w / 680, this.h / 520)
+    this.scale = Math.max(Math.min(coverScale, minFovScale), Math.min(this.w / W, this.h / H))
   }
   aim(x: number, y: number) {
     const b = this.canvas.getBoundingClientRect(),
@@ -289,17 +291,18 @@ export class Renderer {
       s = g.snake,
       t = g.time,
       k = this.scale
-    const w = this.w / k,
-      h = this.h / k
-    this.ox = clamp(s.x - w / 2, 0, W - w)
-    this.oy = clamp(s.y - h / 2, 0, H - h)
+    const w = Math.min(W, this.w / k),
+      h = Math.min(H, this.h / k)
+    const shake = !this.p.settings.low && s.hurt > 0 ? Math.sin(t * 62) * 5 * Math.min(1, s.hurt * 2) : 0
+    this.ox = clamp(s.x - w / 2, 0, Math.max(0, W - w))
+    this.oy = clamp(s.y - h / 2, 0, Math.max(0, H - h))
     c.setTransform(
       k * this.ratio,
       0,
       0,
       k * this.ratio,
-      -this.ox * k * this.ratio,
-      -this.oy * k * this.ratio,
+      -(this.ox + shake) * k * this.ratio,
+      -(this.oy - shake * 0.7) * k * this.ratio,
     )
     c.drawImage(this.field, 0, 0)
     const map = g.map,
@@ -485,6 +488,90 @@ export class Renderer {
         case 'text':
           label(c, e.text, x + dx, y - 27 - 32 * p + dy, color, r)
       }
+    }
+    if (!this.p.settings.low) {
+      const world = g.levels.world
+      const particleColors = ['#ff9ecb', '#e2f6ff', '#ff8c38', '#bfe6ff', '#f3c97b', '#7ef9ff']
+      c.fillStyle = particleColors[world % particleColors.length]
+      for (let i = 0; i < 14; i++) {
+        const px = ((i * 197 + t * (16 + (i % 4) * 7)) % W + W) % W
+        const py = ((i * 131 + Math.sin(t * 1.4 + i) * 28 + (world === 1 || world === 2 ? t * 24 : t * 10)) % H + H) % H
+        if (px >= this.ox && px <= this.ox + w && py >= this.oy && py <= this.oy + h) {
+          c.globalAlpha = 0.35 + (i % 3) * 0.12
+          circle(c, px, py, world === 3 ? 2.1 : 3, c.fillStyle)
+        }
+      }
+    }
+    // Off-screen threat arrows for charging enemies and boss
+    for (const e of g.enemies.list) {
+      if ((e.kind === 2 || e.kind === 3) && (e.x < this.ox || e.y < this.oy || e.x > this.ox + w || e.y > this.oy + h)) {
+        const ax = clamp(e.x, this.ox + 22, this.ox + w - 22)
+        const ay = clamp(e.y, this.oy + 22, this.oy + h - 22)
+        const ang = Math.atan2(e.y - s.y, e.x - s.x)
+        c.save()
+        c.translate(ax, ay)
+        c.rotate(ang)
+        c.beginPath()
+        c.moveTo(9, 0)
+        c.lineTo(-5, -6)
+        c.lineTo(-5, 6)
+        c.closePath()
+        c.fillStyle = '#ff5768'
+        c.fill()
+        c.strokeStyle = '#fff'
+        c.lineWidth = 1.5
+        c.stroke()
+        c.restore()
+      }
+    }
+    // Screen-space overlays: hurt / low-HP pulse & corner minimap
+    c.setTransform(this.ratio, 0, 0, this.ratio, 0, 0)
+    if (s.hurt > 0 || g.hp <= 1) {
+      const pulse = s.hurt > 0 ? Math.min(0.42, s.hurt * 0.65) : 0.14 + Math.sin(t * 6) * 0.08
+      const grad = c.createRadialGradient(this.w / 2, this.h / 2, Math.min(this.w, this.h) * 0.25, this.w / 2, this.h / 2, Math.max(this.w, this.h) * 0.72)
+      grad.addColorStop(0, 'rgba(255,40,60,0)')
+      grad.addColorStop(1, `rgba(255,36,54,${pulse.toFixed(3)})`)
+      c.fillStyle = grad
+      c.fillRect(0, 0, this.w, this.h)
+    }
+    if (this.w >= 300 && this.h >= 220) {
+      const mw = this.w < 480 ? 78 : 96
+      const mh = Math.round((mw * H) / W)
+      const mx = this.w - mw - 10
+      const my = 10
+      c.save()
+      c.globalAlpha = 0.78
+      c.fillStyle = 'rgba(20, 32, 26, 0.56)'
+      c.strokeStyle = 'rgba(255, 255, 255, 0.45)'
+      c.lineWidth = 1.5
+      c.beginPath()
+      c.roundRect(mx, my, mw, mh, 8)
+      c.fill()
+      c.stroke()
+      const sx = mw / W
+      const sy = mh / H
+      if (m > 0) {
+        c.strokeStyle = 'rgba(255, 84, 84, 0.85)'
+        c.lineWidth = 1.5
+        c.strokeRect(mx + m * sx, my + m * sy, (W - 2 * m) * sx, (H - 2 * m) * sy)
+      }
+      for (const f of g.food.items) {
+        if (f.type !== 6) continue
+        c.fillStyle = '#ffd94a'
+        c.fillRect(mx + f.x * sx - 1.5, my + f.y * sy - 1.5, 3, 3)
+      }
+      for (const e of g.enemies.list) {
+        c.fillStyle = e.kind === 3 ? '#ff4252' : '#ff9468'
+        const er = e.kind === 3 ? 3.5 : 1.6
+        c.beginPath()
+        c.arc(mx + e.x * sx, my + e.y * sy, er, 0, TAU)
+        c.fill()
+      }
+      c.fillStyle = '#5cff7a'
+      c.beginPath()
+      c.arc(mx + s.x * sx, my + s.y * sy, 2.8, 0, TAU)
+      c.fill()
+      c.restore()
     }
     c.globalAlpha = 1
   }
