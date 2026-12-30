@@ -9,7 +9,7 @@ import { SkillManager } from './SkillManager'
 import { EnemyManager } from './EnemyManager'
 import { MapManager } from './MapManager'
 import { abilityHooks } from './abilities'
-import type { Key } from '../data/skills'
+import { MAX_SKILL_RANK, type Key } from '../data/skills'
 export interface Options {
   mode: Mode
   seed: number
@@ -96,12 +96,16 @@ export class GameEngine {
   start() {
     if (this.status === 'ready') this.status = 'playing'
     else if (this.status === 'paused') {
+      if (this.skills.offers.length) {
+        this.status = 'choosing'
+        return
+      }
       this.status = 'playing'
       this.snake.hurt = Math.max(this.snake.hurt, 0.8)
     }
   }
   pause() {
-    if (this.status === 'playing') {
+    if (this.status === 'playing' || this.status === 'choosing') {
       this.status = 'paused'
       this.snake.sprint = false
     }
@@ -117,6 +121,12 @@ export class GameEngine {
     this.notice = s
     this.noticeTime = 3
   }
+  canReroll() {
+    return this.status === 'choosing' && this.skills.canReroll(this.revived)
+  }
+  reroll() {
+    return this.status === 'choosing' && this.skills.reroll(this.revived)
+  }
   choose(i: number) {
     const skill = this.skills.offers[i]
     if (this.status !== 'choosing' || !skill) return
@@ -127,15 +137,14 @@ export class GameEngine {
     this.status = 'playing'
   }
   grant(k: Key) {
-    const m = this.skills,
-      prev = m.combos.length
-    if (m.rank(k) >= 3) return
+    const m = this.skills
+    if (m.rank(k) >= MAX_SKILL_RANK) return
+    const link = m.pendingSynergy(k)
     m.gain(k)
     const hook = abilityHooks[k]?.tick
     if (hook && m.rank(k) === 1) this.timed.push(hook)
     abilityHooks[k]?.learn?.(this, m.rank(k))
-    if (m.combos.length > prev)
-      this.say('羁绊激活 · ' + m.combos.find((s) => s[0] === k || s[1] === k)![2])
+    if (link) this.say('羁绊激活 · ' + link[2])
     this.fx.burst(this.snake, '#ffdd44', 15)
     this.fx.cue('cast')
   }

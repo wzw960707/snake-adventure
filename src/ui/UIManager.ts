@@ -19,10 +19,20 @@ import {
   profile,
   required,
 } from './hub'
-import { dialog } from './views'
 import type { Mode } from '../engine/core'
 import { home } from './home'
-import { battle, choices, result, paused, settings, build, clock, meter } from './views'
+import {
+  battle,
+  choiceCards,
+  choices,
+  result,
+  paused,
+  settings,
+  build,
+  clock,
+  dialog,
+  meter,
+} from './views'
 import { icon, pigments } from '../art/icons'
 import { SaveManager, modes } from '../systems/SaveManager'
 import { settle } from '../systems/PlayerManager'
@@ -233,15 +243,14 @@ export class UIManager {
   }
   private resume() {
     if (!this.game) return
-    if (this.game.skills.offers.length) {
-      this.game.status = 'choosing'
+    this.game.start()
+    if (this.game.status === 'choosing') {
       this.modal('pick', choices(this.game))
       return
     }
     this.audio.scene('play')
     this.modal()
     this.resetInput()
-    this.game.start()
     this.lastPaint = -Infinity
     this.last = performance.now()
     this.clock.reset()
@@ -274,7 +283,7 @@ export class UIManager {
     this.resetInput()
     this.audio.scene('play', false)
     if (g.status === 'choosing') {
-      this.pickReadyAt = performance.now() + 350
+      this.pickReadyAt = performance.now() + 200
       this.modal('pick', choices(g))
     } else if (g.status === 'ended' && !g.settled) {
       this.syncProfile()
@@ -411,7 +420,7 @@ export class UIManager {
       case 'tutorial':
         html = dialog(
           '冒险指南',
-          '<div class="list"><h3>1　转向与冲刺</h3><p>用方向键或 WASD 转向，按住鼠标指向目标。手机在地图任意处拖动控制方向。按住空格或冲刺键消耗能量。</p><h3>2　吃食物，选技能</h3><p>收集水果升级，三选一。重复选择可强化技能，最高 3 级。同局搭配不同技能可解锁羁绊。</p><h3>3　留意边界</h3><p>避开岩石、墙壁、自己的尾巴和敌人。靠近怪物自动发射种子。竞技中碰撞扣除长度，其余模式失去生命。</p><h3>4　探索新世界</h3><p>点击开始游戏上方的模式按钮切换地图。每局结束请到任务领取奖励。</p></div>',
+          '<div class="list"><h3>1　转向与冲刺</h3><p>用方向键或 WASD 转向，按住鼠标指向目标。手机在地图任意处拖动控制方向。按住空格或冲刺键消耗能量。</p><h3>2　吃食物，选技能</h3><p>收集水果升级，点选卡片或按 1、2、3。点「换一批」或按 R 刷新，每局免费 2 次。重复选择可强化到 3 级。选中金色卡片可激活羁绊。</p><h3>3　留意边界</h3><p>避开岩石、墙壁、自己的尾巴和敌人。靠近怪物自动发射种子。竞技中碰撞扣除长度，其余模式失去生命。</p><h3>4　探索新世界</h3><p>点击开始游戏上方的模式按钮切换地图。每局结束请到任务领取奖励。</p></div>',
           '',
           'profile',
         )
@@ -630,12 +639,20 @@ export class UIManager {
       case 'share':
         if (g) void this.share(g)
         break
+      case 'reroll':
+        if (this.panel === 'pick' && g?.reroll()) {
+          // Keep the dialog, focus and original tap guard while replacing the cards.
+          el('.choices').innerHTML = choiceCards(g)
+          el('.reroll b').textContent = String(g.skills.rerolls)
+          this.layer.querySelector<HTMLButtonElement>('.reroll')!.disabled = !g.canReroll()
+        }
+        break
       case 'skip':
       case 'pick':
         if (g?.status === 'choosing') {
           if (id === 'pick' && performance.now() < this.pickReadyAt) return
           if (id === 'skip') {
-            g.status = 'paused'
+            g.pause()
             this.modal('pause', paused(g))
           } else {
             g.choose(+param)
@@ -655,6 +672,11 @@ export class UIManager {
       ev.preventDefault()
       if (this.panel) this.close()
       else this.pause()
+      return
+    }
+    if (this.panel === 'pick' && k === 'KeyR' && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      ev.preventDefault()
+      this.action('reroll')
       return
     }
     if (this.panel === 'pick' && /^Digit[123]$/.test(k) && g?.skills.offers[Number(k.slice(-1)) - 1]) {

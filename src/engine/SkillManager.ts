@@ -1,4 +1,4 @@
-import { skills, synergies, type Skill, type Key } from '../data/skills'
+import { MAX_SKILL_RANK, skills, synergies, type Skill, type Key } from '../data/skills'
 import { Random } from './core'
 
 const ARENA_SKILLS: readonly Key[] = [
@@ -25,8 +25,9 @@ export class SkillManager {
   level = 1
   total = 0
   arena = false
-  rerolls = 2
   maxRerolls = 2
+  rerolls = this.maxRerolls
+  private passed = new Set<Key>()
   constructor(
     private rng: Random,
     public banned = -1,
@@ -42,23 +43,19 @@ export class SkillManager {
     this.xp += xp
     this.total += xp
   }
-  // Boost draw weight when the player already holds the partner half of an
-  // incomplete synergy, and give slight preference to upgrading owned skills.
+  pendingSynergy(k: Key) {
+    if (this.rank(k)) return
+    return synergies.find(([a, b]) => (a === k && this.rank(b) > 0) || (b === k && this.rank(a) > 0))
+  }
   synergyWeight(k: Key) {
-    if (!this.rank(k)) {
-      const completes = synergies.some(
-        ([a, b]) => (a === k && this.rank(b) > 0) || (b === k && this.rank(a) > 0),
-      )
-      if (completes) return 3.2
-    } else if (this.rank(k) < 3) {
-      return 1.35
-    }
-    return 1
+    if (this.pendingSynergy(k)) return 3.2
+    const rank = this.rank(k)
+    return rank > 0 && rank < MAX_SKILL_RANK ? 1.35 : 1
   }
   private eligible(revived: boolean) {
     return skills.filter(
       (s) =>
-        this.rank(s[0]) < 3 &&
+        this.rank(s[0]) < MAX_SKILL_RANK &&
         !(revived && s[0] === 'revive') &&
         s[2] !== this.banned &&
         (!this.arena || ARENA_SKILLS.includes(s[0])),
@@ -74,12 +71,14 @@ export class SkillManager {
     }
     return pool.length - 1
   }
-  private fillOffers(pool: Skill[]) {
+  private fillOffers(...pools: Skill[][]) {
     this.offers = []
-    while (pool.length && this.offers.length < 3) {
-      const i = this.pickWeighted(pool)
-      this.offers.push(pool[i])
-      pool.splice(i, 1)
+    for (const pool of pools) {
+      while (pool.length && this.offers.length < 3) {
+        const i = this.pickWeighted(pool)
+        this.offers.push(pool[i])
+        pool.splice(i, 1)
+      }
     }
     return this.offers.length > 0
   }
@@ -87,22 +86,35 @@ export class SkillManager {
     if (this.xp < this.next) return false
     this.xp -= this.next
     this.level++
+    this.passed.clear()
     return this.fillOffers(this.eligible(revived))
   }
+  private rerollPools(revived: boolean) {
+    if (this.rerolls <= 0 || !this.offers.length) return
+    // Prefer unseen skills this level. Reuse the current cards only as a last resort.
+    const fresh: Skill[] = [],
+      previous: Skill[] = [],
+      current: Skill[] = []
+    for (const skill of this.eligible(revived)) {
+      const key = skill[0]
+      if (this.offers.some(([k]) => k === key)) current.push(skill)
+      else if (this.passed.has(key)) previous.push(skill)
+      else fresh.push(skill)
+    }
+    if (fresh.length || previous.length) return [fresh, previous, current]
+  }
   canReroll(revived = false) {
-    return this.rerolls > 0 && this.offers.length > 0 && this.eligible(revived).length > 0
+    return !!this.rerollPools(revived)
   }
   reroll(revived = false) {
-    if (!this.canReroll(revived)) return false
-    const all = this.eligible(revived)
-    const current = new Set(this.offers.map((s) => s[0]))
-    const fresh = all.filter((s) => !current.has(s[0]))
-    const pool = fresh.length >= 3 ? fresh : all
+    const pools = this.rerollPools(revived)
+    if (!pools) return false
+    for (const [key] of this.offers) this.passed.add(key)
     this.rerolls--
-    return this.fillOffers([...pool])
+    return this.fillOffers(...pools)
   }
   gain(k: Key) {
-    this.levels[k] = Math.min(3, this.rank(k) + 1)
+    this.levels[k] = Math.min(MAX_SKILL_RANK, this.rank(k) + 1)
     this.times[k] = 0
   }
   ready(k: Key, dt: number, interval: number) {

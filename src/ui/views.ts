@@ -1,5 +1,5 @@
 import type { GameEngine } from '../engine/GameEngine'
-import { groups, skills, synergies, type Skill } from '../data/skills'
+import { groups, MAX_SKILL_RANK, skills, type Skill } from '../data/skills'
 import type { Profile } from '../systems/SaveManager'
 import { modes } from '../systems/SaveManager'
 import { icon } from '../art/icons'
@@ -11,8 +11,8 @@ export const clock = (s: number) =>
   Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0')
 export const meter = (value: number, max: number) =>
   `<div class="meter"><i style="width:${Math.min(100, (100 * value) / max)}%"></i><span>${Math.floor(value)} / ${max}</span></div>`
-export function dialog(title: string, body: string, cls = '', close = 'close') {
-  return `<section class="panel ${cls}" role="dialog" aria-modal="true" aria-label="${title}"><header><h2>${title}</h2><button aria-label="关闭" data-action="${close}" class="round close">${icon('close')}</button></header><div class="inside">${body}</div></section>`
+export function dialog(title: string, body: string, cls = '', close = 'close', headerActions = '') {
+  return `<section class="panel ${cls}" role="dialog" aria-modal="true" aria-label="${title}"><header><h2>${title}</h2>${headerActions}<button aria-label="关闭" data-action="${close}" class="round close">${icon('close')}</button></header><div class="inside">${body}</div></section>`
 }
 export const emblem = (skill: Skill) => `<span class="emblem type${skill[2]}">${icon(skill[3])}</span>`
 export function build(g: GameEngine) {
@@ -39,24 +39,44 @@ export function battle() {
  <button class="boost" data-action="boost">${icon('bolt')}冲刺<i></i></button></footer>
  <div id="stick"><i></i></div></div>`
 }
-export function choices(g: GameEngine) {
+export function choiceCards(g: GameEngine) {
   const m = g.skills
-  const cards = m.offers
+  return m.offers
     .map((skill, i) => {
       const [k, name, group, , desc] = skill
-      const link = synergies.find(([a, b]) => (k === a && m.rank(b)) || (k === b && m.rank(a)))
+      const rank = m.rank(k)
+      const level = rank
+        ? `Lv.${rank} → Lv.${rank + 1}${rank + 1 === MAX_SKILL_RANK ? ' 满级' : ''}`
+        : '新获得 · Lv.1'
+      const link = m.pendingSynergy(k)
+      const synergy = link
+        ? `<span class="synergy"><strong>可触发羁绊：${link[2]}</strong>${link[3]}</span>`
+        : ''
       return btn(
         'pick:' + i,
-        `${emblem(skill)}<div><small>${groups[group]} · Lv.${m.rank(k) + 1}</small><h3>${name}</h3><p>${desc}</p>${link ? `<strong>${link[2]} · ${link[3]}</strong>` : ''}</div><kbd>${i + 1}</kbd>`,
-        'card choice',
+        `${emblem(skill)}<h3>${name}</h3>
+        <span class="choiceMeta"><span class="skillGroup type${group}">${groups[group]}</span>${level}</span>
+        <p>${desc}</p>${synergy}<kbd>${i + 1}</kbd>`,
+        'card choice' + (link ? ' linked' : ''),
       )
     })
     .join('')
+}
+export function choices(g: GameEngine) {
+  const m = g.skills
+  const canReroll = g.canReroll()
+  const reroll = btn(
+    'reroll',
+    `${icon('swap')}<span>${!canReroll && m.rerolls ? '暂无可换' : '换一批'}<small aria-live="polite">免费剩余 <b>${m.rerolls}</b> 次</small></span><kbd>R</kbd>`,
+    'btn reroll',
+    !canReroll,
+  )
   return dialog(
     '升级啦！ Lv.' + m.level,
-    `<p class="hint">选择一项能力，本局生效</p><div class="choices">${cards}</div>`,
+    `<p class="hint">选择一项能力，本局生效</p><div class="choices">${choiceCards(g)}</div>`,
     'wide upgrade',
     'skip',
+    reroll,
   )
 }
 export function paused(g: GameEngine) {

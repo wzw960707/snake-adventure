@@ -64,6 +64,14 @@ const check = async (label) => {
     if (panel) {
       const inside = panel.querySelector('.inside')
       const end = inside.scrollHeight - inside.clientHeight
+      if (panel.matches('.upgrade')) {
+        if (end > 1) problems.push(['skill cards require scrolling', end])
+        for (const button of panel.querySelectorAll('button')) {
+          const r = button.getBoundingClientRect()
+          if (!button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)))
+            problems.push(['blocked', button.dataset.action])
+        }
+      }
       if (end > 1) {
         const before = inside.scrollTop
         inside.scrollTop = end
@@ -243,9 +251,16 @@ try {
   await p.waitForSelector('.choice', { timeout: 8000 })
   assert.equal(await p.locator('.choice').count(), 3)
   await checkPhones('skill cards')
-  await p.waitForTimeout(360)
+  const before = await p.locator('.choice h3').allTextContents()
+  await tap('reroll')
+  const after = await p.locator('.choice h3').allTextContents()
+  assert.equal(new Set([...before, ...after]).size, 6)
+  assert.match(await btn('reroll').textContent(), /免费剩余 1 次/)
+  await checkPhones('rerolled skill cards')
+  await p.waitForTimeout(200)
   await tap('pick:0')
   await p.waitForSelector('#skills .learned')
+  assert.equal(await p.locator('#skills .learned').first().getAttribute('title'), after[0] + ' Lv.1')
   console.log('verified mobile flows, errors', JSON.stringify(errors))
   assert.deepEqual(errors, [])
 } finally {
